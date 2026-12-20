@@ -1,0 +1,406 @@
+{
+  "model_version": "lgbm-16feat-v0.1.0",
+  "artifact_filename": "lgbm_model.txt",
+  "artifact_sha256": "251f9ce891a6c8ffde67eed8bc71074796a9c9cd88939110486d54793b19c98c",
+  "threshold_used": 0.062795,
+  "feature_order": [
+    "revolving_utilization",
+    "age",
+    "past_due_30_59_days",
+    "debt_ratio",
+    "monthly_income",
+    "open_credit_lines",
+    "past_due_90_plus_days",
+    "real_estate_loans",
+    "past_due_60_89_days",
+    "num_dependents",
+    "total_past_due_count",
+    "severe_delinquency_ratio",
+    "weighted_delinquency_score",
+    "max_delinquency_level",
+    "income_per_capita",
+    "disposable_income_ratio"
+  ],
+  "imputation_stats": {
+    "monthly_income_median": 5400.0,
+    "num_dependents_median": 0.0,
+    "delinquency_cap": 20
+  },
+  "created_at_utc": "2026-12-20T08:18:15.650502+00:00",
+  "data_lineage": {
+    "source_filename": "cs-training.csv",
+    "source_sha256": "1bd46da486a5708c58c7b01a034fae2a13b327f6f7b62ea7ba4fe3b5824b24ac",
+    "raw_row_count": 150000,
+    "cleaned_row_count": 149999,
+    "dropped_dirty_rows": 1
+  },
+  "split_protocol": {
+    "method": "stratified_60_20_20_no_timestamp_in_source",
+    "seed": 42,
+    "train_rows": 89999,
+    "val_rows": 30000,
+    "blind_test_rows": 30000
+  },
+  "training_params": {
+    "objective": "binary",
+    "metric": [
+      "auc",
+      "average_precision"
+    ],
+    "boosting_type": "gbdt",
+    "num_leaves": 31,
+    "max_depth": 6,
+    "learning_rate": 0.03,
+    "min_child_samples": 50,
+    "subsample": 0.8,
+    "subsample_freq": 1,
+    "colsample_bytree": 0.8,
+    "reg_alpha": 0.1,
+    "reg_lambda": 1.0,
+    "deterministic": true,
+    "force_col_wise": true,
+    "seed": 42,
+    "verbosity": -1,
+    "scale_pos_weight": 1.0,
+    "best_iteration": 89
+  },
+  "tuning_audit": {
+    "enabled": false,
+    "source": "baseline_anti_overfit_defaults"
+  },
+  "probability_calibration": {
+    "imbalance_strategy": "none",
+    "scale_pos_weight": 1.0,
+    "status": "native_binary_logloss_pd",
+    "target_bad_debt_recall": 0.8,
+    "val_threshold_recall": 0.8,
+    "val_threshold_precision": 0.20376
+  },
+  "offline_metrics": {
+    "validation": {
+      "roc_auc": 0.866664,
+      "pr_auc": 0.414862,
+      "ks": 0.584167,
+      "brier_score": 0.048496,
+      "top_10_pct_lift": 5.596,
+      "top_10_pct_bad_capture": 0.559601,
+      "base_default_rate": 0.066833,
+      "recall_at_threshold": 0.8,
+      "precision_at_threshold": 0.20376,
+      "flagged_high_risk_rate": 0.2624
+    },
+    "blind_test_eval_01": {
+      "roc_auc": 0.868619,
+      "pr_auc": 0.405073,
+      "ks": 0.583042,
+      "brier_score": 0.048831,
+      "top_10_pct_lift": 5.6758,
+      "top_10_pct_bad_capture": 0.567581,
+      "base_default_rate": 0.066833,
+      "recall_at_threshold": 0.800998,
+      "precision_at_threshold": 0.20373,
+      "flagged_high_risk_rate": 0.262767
+    }
+  },
+  "baseline_distributions": {
+    "feature_csi_bins": {
+      "revolving_utilization": {
+        "interior_edges": [
+          0.002979,
+          0.019144,
+          0.043168,
+          0.082478,
+          0.152767,
+          0.270914,
+          0.44393,
+          0.697523,
+          0.981332
+        ],
+        "expected_ratios": [
+          0.100001,
+          0.100001,
+          0.100001,
+          0.100001,
+          0.09999,
+          0.100001,
+          0.100001,
+          0.100001,
+          0.100001,
+          0.100001
+        ]
+      },
+      "age": {
+        "interior_edges": [
+          33.0,
+          39.0,
+          44.0,
+          48.0,
+          52.0,
+          56.0,
+          60.0,
+          65.0,
+          72.0
+        ],
+        "expected_ratios": [
+          0.098612,
+          0.093801,
+          0.103412,
+          0.094623,
+          0.102034,
+          0.094279,
+          0.091723,
+          0.113068,
+          0.10139,
+          0.107057
+        ]
+      },
+      "past_due_30_59_days": {
+        "interior_edges": [
+          0.0,
+          1.0
+        ],
+        "expected_ratios": [
+          0.0,
+          0.840098,
+          0.159902
+        ]
+      },
+      "debt_ratio": {
+        "interior_edges": [
+          0.030691,
+          0.134051,
+          0.214829,
+          0.288201,
+          0.366606,
+          0.466947,
+          0.643149,
+          3.513138,
+          1271.0
+        ],
+        "expected_ratios": [
+          0.100001,
+          0.100001,
+          0.100001,
+          0.100001,
+          0.09999,
+          0.100001,
+          0.100001,
+          0.100001,
+          0.099968,
+          0.100034
+        ]
+      },
+      "monthly_income": {
+        "interior_edges": [
+          2320.0,
+          3400.0,
+          4333.0,
+          5400.0,
+          5416.0,
+          6650.0,
+          8289.0,
+          10766.0
+        ],
+        "expected_ratios": [
+          0.099968,
+          0.100001,
+          0.09959,
+          0.099746,
+          0.200091,
+          0.100557,
+          0.100034,
+          0.099979,
+          0.100034
+        ]
+      },
+      "open_credit_lines": {
+        "interior_edges": [
+          3.0,
+          4.0,
+          5.0,
+          6.0,
+          8.0,
+          9.0,
+          10.0,
+          12.0,
+          15.0
+        ],
+        "expected_ratios": [
+          0.087068,
+          0.059801,
+          0.077934,
+          0.085745,
+          0.177313,
+          0.082768,
+          0.076056,
+          0.119657,
+          0.115512,
+          0.118146
+        ]
+      },
+      "past_due_90_plus_days": {
+        "interior_edges": [
+          0.0
+        ],
+        "expected_ratios": [
+          0.0,
+          1.0
+        ]
+      },
+      "real_estate_loans": {
+        "interior_edges": [
+          0.0,
+          1.0,
+          2.0
+        ],
+        "expected_ratios": [
+          0.0,
+          0.374026,
+          0.348826,
+          0.277148
+        ]
+      },
+      "past_due_60_89_days": {
+        "interior_edges": [
+          0.0
+        ],
+        "expected_ratios": [
+          0.0,
+          1.0
+        ]
+      },
+      "num_dependents": {
+        "interior_edges": [
+          0.0,
+          1.0,
+          2.0
+        ],
+        "expected_ratios": [
+          0.0,
+          0.605062,
+          0.176858,
+          0.21808
+        ]
+      },
+      "total_past_due_count": {
+        "interior_edges": [
+          0.0,
+          1.0
+        ],
+        "expected_ratios": [
+          0.0,
+          0.797076,
+          0.202924
+        ]
+      },
+      "severe_delinquency_ratio": {
+        "interior_edges": [
+          0.0
+        ],
+        "expected_ratios": [
+          0.0,
+          1.0
+        ]
+      },
+      "weighted_delinquency_score": {
+        "interior_edges": [
+          0.0,
+          1.0,
+          2.0
+        ],
+        "expected_ratios": [
+          0.0,
+          0.797076,
+          0.085112,
+          0.117812
+        ]
+      },
+      "max_delinquency_level": {
+        "interior_edges": [
+          0.0,
+          1.0
+        ],
+        "expected_ratios": [
+          0.0,
+          0.797076,
+          0.202924
+        ]
+      },
+      "income_per_capita": {
+        "interior_edges": [
+          1250.0,
+          1843.2,
+          2500.0,
+          3100.0,
+          4000.0,
+          5160.0,
+          5400.0,
+          5667.0,
+          8000.0
+        ],
+        "expected_ratios": [
+          0.09869,
+          0.101312,
+          0.095212,
+          0.104523,
+          0.09489,
+          0.105323,
+          0.013733,
+          0.186235,
+          0.097157,
+          0.102923
+        ]
+      },
+      "disposable_income_ratio": {
+        "interior_edges": [
+          -1270.0,
+          -2.513138,
+          0.356851,
+          0.533053,
+          0.633394,
+          0.711799,
+          0.785171,
+          0.865949,
+          0.969309
+        ],
+        "expected_ratios": [
+          0.09999,
+          0.100012,
+          0.100001,
+          0.100001,
+          0.099979,
+          0.100012,
+          0.100001,
+          0.100001,
+          0.100001,
+          0.100001
+        ]
+      }
+    },
+    "score_psi_bins": {
+      "interior_edges": [
+        0.011453,
+        0.013656,
+        0.015666,
+        0.018333,
+        0.023531,
+        0.037523,
+        0.053913,
+        0.082346,
+        0.159473
+      ],
+      "expected_ratios": [
+        0.1,
+        0.099867,
+        0.1001,
+        0.100033,
+        0.1,
+        0.1,
+        0.1,
+        0.1,
+        0.1,
+        0.1
+      ]
+    }
+  }
+}

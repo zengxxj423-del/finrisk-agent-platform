@@ -1,0 +1,133 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "finrisk-agent-platform"
+version = "0.1.0"
+description = "金融风控与尽调一体化旗舰 Agent 平台：确定性决策 AI（资产 A）+ 生产级 Agent 与 Harness 引擎（资产 B）+ 数据治理与评测基线（资产 C）"
+readme = "README.md"
+# 经 PyPI 核验：LightGBM、SHAP、mcp 2.3.0 均已完整支持 Python 3.13；同时向下兼容 Python 3.12
+requires-python = ">=3.12,<3.14"
+license = { text = "MIT" }
+authors = [
+    { name = "FinRisk Agent Platform Maintainers" },
+]
+
+# 公共核心契约与基础配置依赖（保持极简，供所有服务与模块共享）
+dependencies = [
+    "pydantic>=2.10.0,<3.0.0",
+    "pydantic-settings>=2.6.0,<3.0.0",
+    "pyyaml>=6.0.2,<7.0.0",
+    "httpx>=0.28.0,<1.0.0",
+]
+
+# 按微服务与演进阶段拆分可选依赖组，避免资产 A 容器背负大模型/检索重依赖
+[project.optional-dependencies]
+# 资产 A：确定性风控打分微服务（FastAPI + LightGBM + SHAP）
+scoring = [
+    "fastapi>=0.115.0,<1.0.0",
+    "uvicorn[standard]>=0.32.0,<1.0.0",
+    "numpy>=2.0.0,<3.0.0",
+    "pandas>=2.2.0,<3.0.0",
+    "scikit-learn>=1.5.0,<2.0.0",
+    "lightgbm>=4.6.0,<5.0.0",
+    "shap>=0.46.0,<1.0.0",
+    "optuna>=4.0.0,<5.0.0",
+    "joblib>=1.4.0,<2.0.0",
+]
+
+# 资产 B：Harness 安全壳 + MCP 工具层 + 规则/SQL 沙盒（W1-W2 核心）
+agent = [
+    "mcp==2.3.0",
+    "sqlglot>=25.0.0,<27.0.0",
+    "structlog>=24.4.0,<26.0.0",
+    "redis>=5.2.0,<6.0.0",
+]
+
+# W3-W4：多模态财报 RAG 与混合检索层（按需安装）
+rag = [
+    "pymilvus>=2.4.0,<3.0.0",
+]
+
+# W7-W8：确定性 Graph 状态机编排层（按需安装）
+graph = [
+    "langgraph>=0.2.0,<1.0.0",
+]
+
+# 资产 C：评测基线与压测工具（W1-W2 起步，W11-W12 压测）
+eval = [
+    "locust>=2.32.0,<3.0.0",
+]
+
+# 本地开发、代码质量门禁与自动化测试
+dev = [
+    "pytest>=8.3.0,<9.0.0",
+    "pytest-asyncio>=0.24.0,<1.0.0",
+    "pytest-cov>=6.0.0,<7.0.0",
+    "ruff>=0.8.0,<1.0.0",
+    "mypy>=1.13.0,<2.0.0",
+    "types-PyYAML>=6.0.12",
+]
+
+# 一键安装 W1-W2 完整本地开发栈
+all = [
+    "finrisk-agent-platform[scoring,agent,eval,dev]",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = [
+    "contracts",
+    "services",
+    "agent_core",
+    "data_pipelines",
+    "eval_baseline",
+]
+
+[tool.ruff]
+target-version = "py313"
+line-length = 88
+exclude = [
+    ".git",
+    ".venv",
+    "notebooks_archive",
+    "data",
+]
+
+[tool.ruff.lint]
+# 启用 PEP 8（E/W）、逻辑错误（F）、导入排序（I）、安全静态检查（S）、现代化写法（UP）
+select = ["E", "W", "F", "I", "B", "UP", "S"]
+ignore = [
+    "S101",  # 允许在测试与内部契约中使用 assert
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = false
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+check_untyped_defs = true
+exclude = ["notebooks_archive/"]
+
+[[tool.mypy.overrides]]
+module = ["shap", "sklearn", "sklearn.*"]
+ignore_missing_imports = true
+
+
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_functions = ["test_*"]
+asyncio_mode = "auto"
+addopts = "-ra -q --strict-markers"
+markers = [
+    "unit: 确定性单元测试（不依赖外部网络）",
+    "security: 金融合规红线、PII、注入与沙盒逃逸红队测试",
+    "integration: 跨服务联调集成测试",
+]

@@ -1,0 +1,21 @@
+# ==============================================================================
+# 金融拒贷红线与风险分层阈值配置（受版本控制与 PR 审计）
+# 说明：所有硬拒贷条件均由 agent_core/harness/redline_guard.py 代码层强制执行，
+#       严禁由大模型 Prompt 自行决定或绕过。
+# ==============================================================================
+
+policy_version: "0.1.0"
+
+# 1. 硬拒贷红线（任一触发即强制阻断放款，写入审计日志）
+hard_reject_redlines:
+  max_pd_auto_reject: 0.35          # 违约概率 PD >= 0.35 强制拒贷（W1 占位值，待实测校准）
+  max_overdue_days_90d: 90          # 近 90 天存在严重逾期（>= 90 天）强制拒贷
+  max_debt_to_income_ratio: 0.85    # 负债收入比（DTI）超过 85% 强制拒贷
+  forbid_blacklist_hit: true        # 命中内部/司法失信黑名单强制拒贷
+  forbid_sanction_or_aml_hit: true  # 命中反洗钱/制裁名单强制拒贷
+
+# 2. 风险分层与 HITL 人工复核门禁阈值（W7-W8 Graph 路由依据）
+risk_tiers:
+  low_risk_max_pd: 0.08             # PD < 0.08：低风险（可进入标准审批分支）
+  medium_risk_max_pd: 0.20          # 0.08 <= PD < 0.20：中风险（触发深度财报/政策尽调子流）
+  high_risk_hitl_min_pd: 0.20       # 0.20 <= PD < 0.35：高风险（强制挂起 HITL 人工审批检查点）

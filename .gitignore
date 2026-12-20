@@ -1,0 +1,76 @@
+# ==============================================================================
+# FinRisk Agent Platform - 金融合规级 .gitignore
+# 严禁将密钥、未脱敏真实客户 PII、大体积模型权重及生产审计日志提交至版本库
+# ==============================================================================
+
+# 1. 环境变量与密钥（严禁提交真实凭据）
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.crt
+secrets/
+
+# 2. 金融数据与日志隔离（防未脱敏 PII 泄露）
+data/raw/*
+!data/raw/.gitkeep
+data/cleaned/*
+!data/cleaned/.gitkeep
+data/quarantine/*
+!data/quarantine/.gitkeep
+logs/
+*.log
+audit_logs/
+*.jsonl.bak
+
+# 3. 模型大体积权重产物（仅保留 artifacts/ 中的 schema.json 与元数据）
+services/credit_scoring_service/artifacts/**/*.pkl
+services/credit_scoring_service/artifacts/**/*.joblib
+services/credit_scoring_service/artifacts/**/*.bin
+services/credit_scoring_service/artifacts/**/*.txt
+services/credit_scoring_service/artifacts/**/*.lgb
+services/credit_scoring_service/artifacts/**/*.onnx
+services/credit_scoring_service/artifacts/**/*.parquet
+services/credit_scoring_service/artifacts/v0.1.1/
+
+
+# 4. 评测运行时临时产出（保留目录占位，按需归档正式报告）
+eval_baseline/reports/*.tmp
+eval_baseline/reports/*.log
+
+# 5. Python 编译产物、虚拟环境与缓存
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+ENV/
+env/
+build/
+dist/
+*.egg-info/
+.eggs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# 6. Jupyter Notebook 检查点
+.ipynb_checkpoints/
+notebooks_archive/**/.ipynb_checkpoints/
+
+# 7. 操作系统与 IDE 临时文件
+.DS_Store
+._*
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+*~

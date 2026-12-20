@@ -1,0 +1,21 @@
+{
+  "lock_version": "0.1.0",
+  "hash_algorithm": "sha256",
+  "policy": {
+    "strict_pinning": true,
+    "block_on_mismatch": true,
+    "forbid_auto_retry_side_effects": [
+      "IDEMPOTENT_WRITE",
+      "NON_IDEMPOTENT_WRITE"
+    ]
+  },
+  "tools": {
+    "score_credit_application": {
+      "version": "0.1.0",
+      "side_effect_level": "READ_ONLY",
+      "allow_auto_retry": false,
+      "canonical_schema_sha256": "TBD_GENERATE_ON_W1_TOOL_REGISTRATION",
+      "description": "调用资产 A 确定性风控违约打分微服务，返回 PD、风险分层与 SHAP 归因"
+    }
+  }
+}

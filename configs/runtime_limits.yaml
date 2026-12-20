@@ -1,0 +1,39 @@
+# ==============================================================================
+# 运行时安全限制、Loop 熔断与客户端超时配置
+# 对应 RFC 第四章 W1-W12 熔断与预算管控要求
+# ==============================================================================
+
+config_version: "0.1.0"
+
+# 1. 跨服务调用与网络超时（资产 B -> 资产 A）
+scoring_client:
+  connect_timeout_seconds: 2.0
+  read_timeout_seconds: 5.0
+  max_retries: 0                    # 默认关闭底层隐式重试，由 Harness 显式管控
+  circuit_breaker_failure_threshold: 5
+  circuit_breaker_recovery_seconds: 30
+
+# 2. 沙盒安全执行上限
+sandboxes:
+  rule_ast:
+    max_code_length_chars: 4000
+    max_ast_nodes: 200
+    execution_timeout_seconds: 1.0
+  sql_readonly:
+    max_query_length_chars: 8000
+    enforce_limit: true
+    default_max_rows: 1000
+    query_timeout_seconds: 5.0
+
+# 3. 受控自愈 Loop 熔断阈值（W5-W6 启用；W1-W2 保持单步调用）
+loop_controls:
+  max_steps: 4                      # 建议初始上限，W5 实测后回填校准
+  max_token_budget: 16000
+  max_consecutive_same_errors: 2    # 连续相同错误码提前熔断
+  context_compression_token_threshold: 10000
+
+# 4. 动态子图并发与深度约束（W7-W8 启用）
+graph_controls:
+  max_subflow_depth: 2
+  max_parallel_subflows: 4
+  subflow_timeout_seconds: 30.0
