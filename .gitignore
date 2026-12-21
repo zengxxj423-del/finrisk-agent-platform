@@ -74,3 +74,7 @@ Thumbs.db
 *.swp
 *.swo
 *~
+
+log/
+.obsidian/
+notebooks_archive/legacy_bank_default/ 

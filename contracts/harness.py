@@ -35,7 +35,7 @@ class AuditEvent(BaseModel):
     trace_id: str
     case_id: str | None = None
     component: str
-    action: Literal["ALLOW", "DENY", "HOLD_FOR_HTTL"]
+    action: Literal["ALLOW", "DENY", "HOLD_FOR_HITL"]
     reason_code: str
     pii_redacted_flag: bool = False
     redline_triggered: bool = False
