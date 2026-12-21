@@ -1,6 +1,5 @@
 """资产 A FastAPI 服务入口（单例加载模型与 SHAP，提供打分与监控端点）。"""
 
-
 from __future__ import annotations
 
 import os
@@ -67,7 +66,7 @@ def create_app(engine: CreditScoringEngine | None = None) -> FastAPI:
         if loaded_engine is None:
             raise HTTPException(
                 status_code=503,
-                detail="信用违约打分模型尚未加载，请先只想 train_lgbm.py 生成模型产物",
+                detail="信用违约打分模型尚未加载，请先执行 train_lgbm.py 生成模型产物",
             )
         return loaded_engine.score(payload)
 

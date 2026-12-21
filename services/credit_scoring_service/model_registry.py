@@ -82,8 +82,9 @@ class CreditScoringEngine:
         expected_sha256 = raw_meta["artifact_sha256"]
         if observed_sha256 != expected_sha256:
             raise RuntimeError(
-                f"未找到模型元数据 {meta_path}，请先运行 "
-                "training/train_lgbm.py 生成可复现产物"
+                f"模型产物 SHA-256 校验失败:"
+                f"期望 {expected_sha256}, 实测 {observed_sha256}"
+                f"({model_path})，疑似产物被篡改或版本漂移"
             )
 
         stats_raw = raw_meta["imputation_stats"]

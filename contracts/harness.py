@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 class GuardrailResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    action: Literal["ALLOW", "DENY", "HOLD_FOR_HTTL"]
+    action: Literal["ALLOW", "DENY", "HOLD_FOR_HITL"]
     guard_name: str
     reason_code: str
     message: str
@@ -39,5 +39,5 @@ class AuditEvent(BaseModel):
     reason_code: str
     pii_redacted_flag: bool = False
     redline_triggered: bool = False
-    tool_envelop: ToolEnvelopeRecord | None = None
+    tool_envelope: ToolEnvelopeRecord | None = None
     latency_ms: float | None = None

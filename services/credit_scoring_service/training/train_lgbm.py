@@ -36,7 +36,7 @@ TARGET_COLUMN = "SeriousDlqin2yrs"
 DEFAULT_DATA_PATH = Path("data/raw/Bank_Default_CSV/data/cs-training.csv")
 DEFAULT_ARTIFACTS_DIR = Path(__file__).resolve().parent.parent / "artifacts"
 
-ImbanlanceStrategy = Literal["none", "balanced"]
+ImbalanceStrategy = Literal["none", "balanced"]
 
 # 干净、可解释、防过拟合的金融风控 GBDT 标准基线参数
 BASELINE_LGBM_PARAMS: dict[str, Any] = {
@@ -139,7 +139,7 @@ def load_and_clean_raw_dataset(csv_path: Path) -> tuple[pd.DataFrame, dict[str, 
 
 def resolve_scale_pos_weight(
     y_train: np.ndarray,
-    strategy: ImbanlanceStrategy,
+    strategy: ImbalanceStrategy,
 ) -> float:
     """
     严格仅基于训练集标签类别权重 (严禁接触 Val/Test，严禁硬编码魔数):
@@ -276,7 +276,11 @@ def run_optuna_tuning(
     optuna.logging.set_verbosity(optuna.logging.WARNING)
     dataset_params = {"feature_pre_filter": False}
     train_set = lgb.Dataset(
-        x_train, label=y_train, feature_name=list(VALID_FEATURES), free_raw_data=False
+        x_train,
+        label=y_train,
+        feature_name=list(VALID_FEATURES),
+        free_raw_data=False,
+        params=dataset_params,
     )
     val_set = lgb.Dataset(
         x_val,
@@ -284,6 +288,7 @@ def run_optuna_tuning(
         reference=train_set,
         feature_name=list(VALID_FEATURES),
         free_raw_data=False,
+        params=dataset_params,
     )
 
     def objective(trial: optuna.Trial) -> float:
@@ -326,7 +331,7 @@ def run_optuna_tuning(
     tuned.update(study.best_params)
     tuning_audit = {
         "enabled": True,
-        "objective_mertric": "validation_pr_auc",
+        "objective_metric": "validation_pr_auc",
         "n_trials": int(n_trials),
         "best_val_pr_auc": round(float(study.best_value), 6),
         "search_space": OPTUNA_SEARCH_SPACE,
@@ -340,7 +345,7 @@ def train_and_export(
     model_version: str = "lgbm-16feat-v0.1.0",
     target_recall: float = 0.80,
     delinquency_cap: int = 20,
-    imbalance_strategy: ImbanlanceStrategy = "none",
+    imbalance_strategy: ImbalanceStrategy = "none",
     num_boost_round: int = 2000,
     early_stopping_rounds: int = 100,
     seed: int = 42,
