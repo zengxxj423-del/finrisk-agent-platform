@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import lightgbm as lgb
 import numpy as np
@@ -14,6 +15,7 @@ from pydantic import ValidationError
 from contracts.credit_features import VALID_FEATURES, RawCreditFeatures
 from contracts.rules import RuleAtom
 from services.credit_scoring_service.app import create_app
+from services.credit_scoring_service.artifact_io import resolve_artifacts_dir
 from services.credit_scoring_service.feature_pipeline import (
     ImputationStats,
     transform_dataframe,
@@ -170,6 +172,7 @@ def test_fastapi_score_endpoint_returns_pd_and_shap(scoring_client: TestClient) 
     }
     resp = scoring_client.post("/v1/score", json=req_body)
     assert resp.status_code == 200
+    assert resp.headers["X-Trace-Id"] == "trace-abc12345"
     data = resp.json()
     assert 0.0 <= data["pd_score"] <= 1.0
     assert data["threshold_used"] == pytest.approx(0.3142)
@@ -178,3 +181,14 @@ def test_fastapi_score_endpoint_returns_pd_and_shap(scoring_client: TestClient) 
         data["derived_features"]["weighted_delinquency_score"] == 10.0
     )  # 1*1 + 3*0 + 9*1
     assert data["derived_features"]["max_delinquency_level"] == 3
+
+
+def test_resolve_artifacts_dir_supports_versioned_subdir(tmp_path: Path) -> None:
+    """验证产物路径解析兼容根目录直放与按语义版本子目录归档两种布局。"""
+    versioned = tmp_path / "v0.1.0"
+    versioned.mkdir()
+    (versioned / "model_metadata.json").write_text("{}", encoding="utf-8")
+
+    assert resolve_artifacts_dir(tmp_path, "v0.1.0") == versioned
+    with pytest.raises(FileNotFoundError):
+        resolve_artifacts_dir(tmp_path, "v9.9.9")

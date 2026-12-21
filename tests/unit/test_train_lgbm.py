@@ -6,12 +6,16 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pytest
 from fastapi.testclient import TestClient
 
 from contracts.credit_features import VALID_FEATURES
 from services.credit_scoring_service.app import create_app
 from services.credit_scoring_service.model_registry import CreditScoringEngine
-from services.credit_scoring_service.training.train_lgbm import train_and_export
+from services.credit_scoring_service.training.train_lgbm import (
+    compute_quantile_bins_baseline,
+    train_and_export,
+)
 
 
 def _build_synthetic_credit_csv(csv_path: Path, n: int = 300, seed: int = 7) -> None:
@@ -68,6 +72,15 @@ def test_baseline_train_export_and_reload_into_scoring_engine(tmp_path: Path) ->
     assert "brier_score" in meta["offline_metrics"]["blind_test_eval_01"]
     assert set(meta["baseline_distributions"]["feature_csi_bins"].keys()) == set(
         VALID_FEATURES
+    )
+    # 断言所有 CSI 与 PSI 基线桶占比严格 > 0，杜绝零占比空桶导致漂移公式失明
+    for col, spec in meta["baseline_distributions"]["feature_csi_bins"].items():
+        assert all(ratio > 0.0 for ratio in spec["expected_ratios"]), (
+            f"特征 {col} 存在空基线桶: {spec}"
+        )
+    assert all(
+        ratio > 0.0
+        for ratio in meta["baseline_distributions"]["score_psi_bins"]["expected_ratios"]
     )
 
     loaded_meta = json.loads(
@@ -128,3 +141,21 @@ def test_optuna_tuning_and_balanced_strategy_lineage(tmp_path: Path) -> None:
     assert meta["probability_calibration"]["status"] == "reweighted_uncalibrated_score"
     assert meta["probability_calibration"]["scale_pos_weight"] > 0.0
     assert (artifacts_dir / "lgbm_model.txt").exists()
+
+
+def test_zero_inflated_csi_bins_have_no_empty_buckets() -> None:
+    """验证 95% 零值的稀疏逾期特征与连续占比特征均能拆出有效非空基线桶。"""
+    sparse_counts = np.array([0] * 950 + [1] * 35 + [2] * 10 + [3] * 5, dtype=float)
+    count_bins = compute_quantile_bins_baseline(sparse_counts)
+    assert len(count_bins["interior_edges"]) >= 2
+    assert count_bins["interior_edges"][0] == 0.5
+    assert all(r > 0.0 for r in count_bins["expected_ratios"])
+    assert sum(count_bins["expected_ratios"]) == pytest.approx(1.0, abs=1e-4)
+
+    sparse_ratios = np.array(
+        [0.0] * 940 + [0.25] * 10 + [0.5] * 20 + [1.0] * 30, dtype=float
+    )
+    ratio_bins = compute_quantile_bins_baseline(sparse_ratios)
+    assert len(ratio_bins["interior_edges"]) >= 2
+    assert all(r > 0.0 for r in ratio_bins["expected_ratios"])
+    assert sum(ratio_bins["expected_ratios"]) == pytest.approx(1.0, abs=1e-4)

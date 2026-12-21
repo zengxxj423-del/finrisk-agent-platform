@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import time
 from dataclasses import dataclass
@@ -17,14 +16,25 @@ from numpy.typing import NDArray
 
 from contracts.credit_features import VALID_FEATURES
 from contracts.scoring import ScoreRequest, ScoreResponse, ShapFactor
+from services.credit_scoring_service.artifact_io import (
+    METADATA_FILENAME,
+    compute_file_sha256,
+)
 from services.credit_scoring_service.feature_pipeline import (
     ImputationStats,
     transform_raw_to_16_features,
 )
 
+DEFAULT_DELINQUENCY_CAP = 20  # 逾期次数默认截断上限
+
 
 @dataclass(frozen=True)
 class ModelMetadata:
+    """
+    功能说明：不可变模型元数据对象，固化模型版本、产物摘要、最优阈值、
+    特征列顺序及训练集拟合的缺失值填充统计量。
+    """
+
     model_version: str
     artifact_filename: str
     artifact_sha256: str
@@ -33,16 +43,17 @@ class ModelMetadata:
     imputation_stats: ImputationStats
 
 
-def _sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as fh:
-        for chunk in iter(lambda: fh.read(65536), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 def _extract_positive_shap_row(raw_shap: Any) -> NDArray[np.float64]:
-    """兼容不同版本 SHAP（list[neg, pos]、3D ndarray 或 2D ndarray）。"""
+    """
+    功能说明：兼容多版本 SHAP 输出形态（list[neg, pos]、3D 或 2D ndarray），
+    统一提取单笔样本的正类违约风险贡献向量。
+
+    参数：
+        raw_shap (Any): TreeExplainer.shap_values 的原始返回值。
+
+    返回：
+        NDArray[np.float64]: 长度为特征数的一维正类 SHAP 向量。
+    """
     arr: NDArray[np.float64] = (
         np.asarray(raw_shap[-1], dtype=np.float64)
         if isinstance(raw_shap, list)
@@ -56,9 +67,22 @@ def _extract_positive_shap_row(raw_shap: Any) -> NDArray[np.float64]:
 
 
 class CreditScoringEngine:
-    """确定性 LightGBM 违约预测与 SHAP 归因引擎 (单例预热，支持依赖注入测试)"""
+    """
+    功能说明：确定性 LightGBM 违约预测与 SHAP 局部归因引擎。
+    采用服务启动期单例预热，同时支持依赖注入以实现无磁盘副作用的单元测试。
+    """
 
     def __init__(self, booster: lgb.Booster, metadata: ModelMetadata) -> None:
+        """
+        功能说明：初始化推理引擎并校验特征列顺序与全局契约一致。
+
+        参数：
+            booster (lgb.Booster): 已加载的 LightGBM 树模型实例。
+            metadata (ModelMetadata): 对应的模型元数据与填充统计量。
+
+        异常：
+            ValueError: 模型特征顺序与 VALID_FEATURES 不一致时拒绝上线。
+        """
         if tuple(metadata.feature_order) != VALID_FEATURES:
             raise ValueError("模型特征顺序与全局 VALID_FEATURES 契约不一致，拒绝上线")
         self.booster = booster
@@ -67,7 +91,22 @@ class CreditScoringEngine:
 
     @classmethod
     def from_artifacts_dir(cls, artifacts_dir: Path) -> CreditScoringEngine:
-        meta_path = artifacts_dir / "model_metadata.json"
+        """
+        功能说明：从指定产物目录读取元数据、校验模型文件存在性与 SHA-256 完整性，
+        验签通过后加载纯文本 LightGBM 模型并构造推理引擎。
+
+        参数：
+            artifacts_dir (Path): 包含 model_metadata.json 与模型文件的目录。
+
+        返回：
+            CreditScoringEngine: 验签并预热完成的确定性推理引擎。
+
+        异常：
+            FileNotFoundError: 元数据文件或模型文件缺失时抛出。
+            RuntimeError: 模型文件 SHA-256 与元数据不匹配（疑似篡改/漂移）时抛出。
+            ValueError: 特征顺序与全系统契约不一致时抛出。
+        """
+        meta_path = artifacts_dir / METADATA_FILENAME
         if not meta_path.exists():
             raise FileNotFoundError(
                 f"未找到模型元数据 {meta_path}，请先运行 "
@@ -78,12 +117,12 @@ class CreditScoringEngine:
         if not model_path.exists():
             raise FileNotFoundError(f"未找到 LightGBM 模型文件: {model_path}")
 
-        observed_sha256 = _sha256_file(model_path)
+        observed_sha256 = compute_file_sha256(model_path)
         expected_sha256 = raw_meta["artifact_sha256"]
         if observed_sha256 != expected_sha256:
             raise RuntimeError(
-                f"模型产物 SHA-256 校验失败:"
-                f"期望 {expected_sha256}, 实测 {observed_sha256}"
+                f"模型产物 SHA-256 校验失败: "
+                f"期望 {expected_sha256}, 实测 {observed_sha256} "
                 f"({model_path})，疑似产物被篡改或版本漂移"
             )
 
@@ -97,13 +136,25 @@ class CreditScoringEngine:
             imputation_stats=ImputationStats(
                 monthly_income_median=float(stats_raw["monthly_income_median"]),
                 num_dependents_median=float(stats_raw["num_dependents_median"]),
-                delinquency_cap=int(stats_raw.get("delinquency_cap", 20)),
+                delinquency_cap=int(
+                    stats_raw.get("delinquency_cap", DEFAULT_DELINQUENCY_CAP)
+                ),
             ),
         )
         booster = lgb.Booster(model_file=str(model_path))
         return cls(booster=booster, metadata=metadata)
 
     def score(self, request: ScoreRequest) -> ScoreResponse:
+        """
+        功能说明：对单笔授信申请执行 16 维特征衍生、确定性违约概率（PD）推理、
+        阈值判定及 Top-K SHAP 白盒归因。
+
+        参数：
+            request (ScoreRequest): 经 Pydantic 校验的强类型打分请求。
+
+        返回：
+            ScoreResponse: 含违约概率、高风险标记、衍生特征与 SHAP 归因的响应对象。
+        """
         start = time.perf_counter()
         derived = transform_raw_to_16_features(
             request.features, self.metadata.imputation_stats

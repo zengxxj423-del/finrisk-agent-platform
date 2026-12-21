@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 from dataclasses import asdict
 from datetime import UTC, datetime
@@ -23,6 +22,10 @@ from sklearn.metrics import (
 from sklearn.model_selection import train_test_split
 
 from contracts.credit_features import LEGACY_TO_CANONICAL_COLUMNS, VALID_FEATURES
+from services.credit_scoring_service.artifact_io import (
+    METADATA_FILENAME,
+    compute_file_sha256,
+)
 from services.credit_scoring_service.feature_pipeline import (
     ImputationStats,
     fit_imputation_stats,
@@ -35,6 +38,10 @@ if TYPE_CHECKING:
 TARGET_COLUMN = "SeriousDlqin2yrs"
 DEFAULT_DATA_PATH = Path("data/raw/Bank_Default_CSV/data/cs-training.csv")
 DEFAULT_ARTIFACTS_DIR = Path(__file__).resolve().parent.parent / "artifacts"
+
+ZERO_BIN_EPSILON = 1e-6  # 零膨胀连续特征的零值隔离边界（保留 6 位小数不归零）
+INTEGER_HALF_STEP = 0.5  # 离散整数特征半整数分箱偏移，避免左闭右开产生空桶
+EDGE_ROUND_DIGITS = 6  # 分箱边界与占比序列化保留小数位
 
 ImbalanceStrategy = Literal["none", "balanced"]
 
@@ -71,24 +78,26 @@ OPTUNA_SEARCH_SPACE: dict[str, Any] = {
 }
 
 
-def _sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as fh:
-        for chunk in iter(lambda: fh.read(65536), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 def load_and_clean_raw_dataset(csv_path: Path) -> tuple[pd.DataFrame, dict[str, int]]:
     """
-    加载原始信贷训练集并执行确定性行级清洗 (严格对齐 RawCreditFeatures 契约边界):
+    功能说明：加载原始信贷训练集并执行确定性行级清洗（对齐 RawCreditFeatures）：
     - 剔除缺失或非法目标标签行
-    - 剔除 age < 18 或 age > 120 脏样本 (拦截 cs-training.csv 中的 age == 0 异常行)
+    - 剔除 age < 18 或 age > 120 脏样本（拦截 cs-training.csv 中的 age == 0 异常行）
     - 剔除必填非空数值列为 NaN 或负数的脏记录
-    特征填充与 16 维衍生统一交由 feature_pipeline.py 执行。严禁在此写 ad-hoc 逻辑
+    特征填充与 16 维衍生统一交由 feature_pipeline.py 执行，严禁在此写 ad-hoc 逻辑。
+
+    参数：
+        csv_path (Path): 原始训练集 CSV 文件路径。
+
+    返回：
+        tuple[pd.DataFrame, dict[str, int]]: 清洗后的 DataFrame 与行级清洗审计统计。
+
+    异常：
+        FileNotFoundError: 原始 CSV 文件不存在时抛出。
+        ValueError: 缺少目标列或必要原始特征列时抛出。
     """
     if not csv_path.exists():
-        raise FileNotFoundError(f"未找到原始训练集 CSV:{csv_path}")
+        raise FileNotFoundError(f"未找到原始训练集 CSV: {csv_path}")
 
     df = pd.read_csv(csv_path)
     if "Unnamed: 0" in df.columns:
@@ -101,7 +110,7 @@ def load_and_clean_raw_dataset(csv_path: Path) -> tuple[pd.DataFrame, dict[str, 
     expected_raw = set(LEGACY_TO_CANONICAL_COLUMNS.values())
     missing_cols = expected_raw - set(df.columns)
     if missing_cols:
-        raise ValueError(f"训练集缺少原始特征列:{sorted(missing_cols)}")
+        raise ValueError(f"训练集缺少原始特征列: {sorted(missing_cols)}")
 
     raw_rows = len(df)
     valid_target = df[TARGET_COLUMN].isin([0, 1])
@@ -142,11 +151,19 @@ def resolve_scale_pos_weight(
     strategy: ImbalanceStrategy,
 ) -> float:
     """
-    严格仅基于训练集标签类别权重 (严禁接触 Val/Test，严禁硬编码魔数):
-    - 'none'(默认推荐): 保持 scale_pos_weight=1.0,
-        输出天然贴近真实经验违约概率(校准 PD),
-        再由验证集 precision_recall_curve 锁定 80% 坏账召回动态阈值
-    - 'balanced': 按训练集真实负正样本比动态计算，用于对照实验
+    功能说明：严格仅基于训练集标签计算类别权重（严禁接触 Val/Test，严禁硬编码魔数）：
+    - 'none'（默认推荐）：保持 scale_pos_weight=1.0，保留真实经验违约概率校准度；
+    - 'balanced'：按训练集负正样本比动态计算，用于对照实验。
+
+    参数：
+        y_train (np.ndarray): 训练集二分类标签数组。
+        strategy (ImbalanceStrategy): 不平衡处理策略。
+
+    返回：
+        float: 传递给 LightGBM 的 scale_pos_weight 参数值。
+
+    异常：
+        ValueError: balanced 模式下训练集正样本数为 0 时抛出。
     """
     if strategy == "none":
         return 1.0
@@ -164,8 +181,16 @@ def select_threshold_for_recall(
     target_recall: float = 0.80,
 ) -> tuple[float, float, float]:
     """
-    严格在验证集上通过 precision_recall_curve 锁定满足 target_recall 的最高决策阈值，
-    在达到坏账拦截底线的前提下最大化查准率、压降误拒优质课群成本
+    功能说明：严格在验证集上通过 precision_recall_curve 锁定满足 target_recall 的
+    最高决策阈值，在达到坏账拦截底线的前提下最大化查准率、压降误拒优质客群成本。
+
+    参数：
+        y_true (np.ndarray): 验证集真实标签。
+        y_prob (np.ndarray): 验证集预测违约概率。
+        target_recall (float): 目标坏账召回率底线，默认 0.80。
+
+    返回：
+        tuple[float, float, float]: (决策阈值, 对应召回率, 对应查准率)。
     """
     precisions, recalls, thresholds = precision_recall_curve(y_true, y_prob)
     if len(thresholds) == 0:
@@ -186,7 +211,17 @@ def evaluate_binary_risk_metrics(
     y_prob: np.ndarray,
     threshold: float,
 ) -> dict[str, float]:
-    """计算金融信贷风控核心离线指标(含区分度、捕获度与 Brier 校准度)"""
+    """
+    功能说明：计算金融信贷风控核心离线指标（含区分度、头部捕获度与 Brier 校准度）。
+
+    参数：
+        y_true (np.ndarray): 真实二分类标签。
+        y_prob (np.ndarray): 模型预测违约概率。
+        threshold (float): 锁定后的二分类高风险判定阈值。
+
+    返回：
+        dict[str, float]: 包含 ROC-AUC、PR-AUC、KS、Brier Score 与 Top 10% Lift 的字典。
+    """
     y_arr = np.asarray(y_true, dtype=int)
     p_arr = np.clip(np.asarray(y_prob, dtype=float), 0.0, 1.0)
 
@@ -231,26 +266,113 @@ def evaluate_binary_risk_metrics(
     }
 
 
+def _build_candidate_bin_edges(arr: np.ndarray, n_bins: int) -> list[float]:
+    """
+    功能说明：针对零膨胀/离散计数与连续特征分别生成候选分箱内边界，
+    避免 np.histogram 左闭右开导致零膨胀逾期特征退化为单一死桶。
+
+    参数：
+        arr (np.ndarray): 有限数值特征或分数一维数组。
+        n_bins (int): 目标最大分箱数量。
+
+    返回：
+        list[float]: 去重、四舍五入并排序后的候选内边界列表。
+    """
+    min_val = float(np.min(arr))
+    max_val = float(np.max(arr))
+    is_non_negative = min_val >= 0.0
+    is_integer = bool(np.all(np.isclose(arr, np.round(arr))))
+    zero_ratio = float(np.mean(arr == 0.0))
+
+    raw_candidates: list[float] = []
+
+    if is_non_negative and zero_ratio >= (1.0 / max(n_bins, 1)):
+        # 零膨胀特征（如 90+ 逾期次数、严重逾期占比）：显式将 0 值隔离到独立首桶
+        pos = arr[arr > 0.0]
+        if is_integer:
+            raw_candidates.append(INTEGER_HALF_STEP)
+            if len(pos) > 0:
+                unique_pos = np.unique(np.round(pos))
+                if len(unique_pos) <= max(n_bins - 1, 1):
+                    raw_candidates.extend(
+                        float(v) + INTEGER_HALF_STEP for v in unique_pos[:-1]
+                    )
+                else:
+                    q_pos = np.quantile(pos, np.linspace(0.0, 1.0, max(2, n_bins)))[
+                        1:-1
+                    ]
+                    raw_candidates.extend(
+                        float(np.floor(q)) + INTEGER_HALF_STEP for q in q_pos
+                    )
+        else:
+            raw_candidates.append(ZERO_BIN_EPSILON)
+            if len(pos) > 0:
+                pos_min = float(np.min(pos))
+                pos_max = float(np.max(pos))
+                q_pos = np.quantile(pos, np.linspace(0.0, 1.0, max(2, n_bins)))[1:-1]
+                valid_q = [float(q) for q in q_pos if ZERO_BIN_EPSILON < q < pos_max]
+                if not valid_q and pos_min < pos_max:
+                    # 当正值子集尾部高度集中（如大量等于 1.0）时，用中点保留分布区分度
+                    valid_q = [(pos_min + pos_max) / 2.0]
+                raw_candidates.extend(valid_q)
+    elif is_integer:
+        # 普通离散整数特征（如年龄、信贷账户数）：采用半整数边界避开整点粘连
+        q_vals = np.quantile(arr, np.linspace(0.0, 1.0, n_bins + 1))[1:-1]
+        raw_candidates.extend(float(np.floor(q)) + INTEGER_HALF_STEP for q in q_vals)
+    else:
+        # 连续特征：标准等频分位数切分
+        q_vals = np.quantile(arr, np.linspace(0.0, 1.0, n_bins + 1))[1:-1]
+        raw_candidates.extend(float(q) for q in q_vals)
+
+    rounded_edges = sorted(
+        {
+            round(edge, EDGE_ROUND_DIGITS)
+            for edge in raw_candidates
+            if min_val < round(edge, EDGE_ROUND_DIGITS) < max_val
+        }
+    )
+    return rounded_edges
+
+
 def compute_quantile_bins_baseline(
     values: np.ndarray,
     n_bins: int = 10,
 ) -> dict[str, list[float]]:
     """
-    计算用于 W11-W12 PSI / CSI 漂移监控的分箱基线
-    仅保存有限内部分位边(interior_edges)，确保严格 RFC-8259 JSON 兼容(无 +/-Infinity)
+    功能说明：计算用于 W11-W12 PSI / CSI 漂移监控的分箱基线。
+    - 仅保存有限内部分位边（interior_edges），确保严格 RFC-8259 JSON 兼容；
+    - 通过空桶剪枝保证每个有效基线桶的 expected_ratio 严格大于 0，避免 CSI 除零或失明。
+
+    参数：
+        values (np.ndarray): 训练集特征列或验证集分数数组。
+        n_bins (int): 目标最大分箱数，默认 10。
+
+    返回：
+        dict[str, list[float]]: 包含 interior_edges 与 expected_ratios 的基线字典。
     """
     arr = np.asarray(values, dtype=float)
-    quantiles = np.linspace(0.0, 1.0, n_bins + 1)
-    raw_edges = np.quantile(arr, quantiles)
-    interior_edges = [float(x) for x in np.unique(raw_edges[1:-1])]
+    if len(arr) == 0 or np.isclose(float(np.min(arr)), float(np.max(arr))):
+        return {"interior_edges": [], "expected_ratios": [1.0]}
 
-    full_edges = np.concatenate(([-np.inf], interior_edges, [np.inf]))
+    candidate_edges = _build_candidate_bin_edges(arr, n_bins=n_bins)
+
+    # 贪心空桶剪枝：确保任意相邻边界形成的桶内样本数严格 > 0
+    pruned_edges: list[float] = []
+    prev_edge = -np.inf
+    for edge in candidate_edges:
+        left_count = int(np.sum((arr >= prev_edge) & (arr < edge)))
+        right_count = int(np.sum(arr >= edge))
+        if left_count > 0 and right_count > 0:
+            pruned_edges.append(edge)
+            prev_edge = edge
+
+    full_edges = np.concatenate(([-np.inf], pruned_edges, [np.inf]))
     counts, _ = np.histogram(arr, bins=full_edges)
     total = max(int(np.sum(counts)), 1)
-    expected_ratios = [round(float(c / total), 6) for c in counts]
+    expected_ratios = [round(float(c / total), EDGE_ROUND_DIGITS) for c in counts]
 
     return {
-        "interior_edges": [round(e, 6) for e in interior_edges],
+        "interior_edges": pruned_edges,
         "expected_ratios": expected_ratios,
     }
 
@@ -267,9 +389,23 @@ def run_optuna_tuning(
     seed: int,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """
-    在当前 16 维特征新流水线上执行干净、可审计的 Optuna 贝叶斯寻优:
-    - 优化目标严格锁定为 PR-AUC (针对极度不平衡信贷违约场景)
-    - 绝不触碰 Blind Test
+    功能说明：在当前 16 维特征新流水线上执行干净、可审计的 Optuna 贝叶斯寻优：
+    - 优化目标严格锁定为验证集 PR-AUC（针对极度不平衡信贷违约场景）
+    - 绝不触碰 Blind Test。
+
+    参数：
+        x_train (pd.DataFrame): 训练集特征矩阵。
+        y_train (np.ndarray): 训练集标签。
+        x_val (pd.DataFrame): 验证集特征矩阵。
+        y_val (np.ndarray): 验证集标签。
+        base_params (dict[str, Any]): 基础 LightGBM 参数字典。
+        n_trials (int): Optuna 寻优试验轮数。
+        num_boost_round (int): 单次试验最大迭代树数。
+        early_stopping_rounds (int): 验证集早停耐心轮数。
+        seed (int): 随机种子。
+
+    返回：
+        tuple[dict[str, Any], dict[str, Any]]: (最优参数字典, 寻优审计记录)。
     """
     import optuna
 
@@ -353,13 +489,30 @@ def train_and_export(
     optuna_trials: int = 30,
 ) -> dict[str, Any]:
     """
-    执行端到端确定性训练，导出纯文本 lgbm_model.txt 与可审计 model_metadata.json
-    完全独立于旧 .pkl，训练与推理 100% 共享 feature_pipeline.py
+    功能说明：执行端到端确定性训练，导出纯文本 lgbm_model.txt 与可审计
+    model_metadata.json。训练与在线推理 100% 共享 feature_pipeline.py，
+    彻底消除 Training-Serving Skew 与反序列化攻击面。
+
+    参数：
+        data_path (Path): 原始训练集 CSV 路径。
+        artifacts_dir (Path): 模型与元数据导出目录。
+        model_version (str): 语义化模型版本标识。
+        target_recall (float): 验证集动态阈值锁定的目标坏账召回率。
+        delinquency_cap (int): 逾期次数截断上限。
+        imbalance_strategy (ImbalanceStrategy): 不平衡处理策略（none/balanced）。
+        num_boost_round (int): 最大迭代轮数。
+        early_stopping_rounds (int): 验证集早停耐心轮数。
+        seed (int): 全局随机种子。
+        enable_optuna (bool): 是否开启 Optuna 超参寻优。
+        optuna_trials (int): Optuna 寻优试验轮数。
+
+    返回：
+        dict[str, Any]: 已落盘的完整模型元数据与盲测指标字典。
     """
     cleaned_df, cleaning_audit = load_and_clean_raw_dataset(data_path)
     y_all = cleaned_df[TARGET_COLUMN].to_numpy(dtype=int)
 
-    # 严格三层分层切分: 60% Train / 20% Val / 20% Blind Test (防止早停与阈值泄漏)
+    # 严格三层分层切分: 60% Train / 20% Val / 20% Blind Test（防止早停与阈值泄漏）
     train_val_df, test_df = train_test_split(
         cleaned_df,
         test_size=0.20,
@@ -448,19 +601,19 @@ def train_and_export(
     val_metrics = evaluate_binary_risk_metrics(y_val, val_prob, threshold_used)
     test_metrics = evaluate_binary_risk_metrics(y_test, test_prob, threshold_used)
 
-    # 固化 W11-W12 PSI/CSI 监控基线 (特征 CSI 基于训练集，分数 PSI 基于样本外验证集)
+    # 固化 W11-W12 PSI/CSI 监控基线（特征 CSI 基于训练集，分数 PSI 基于样本外验证集）
     feature_csi_bins = {
         col: compute_quantile_bins_baseline(x_train[col].to_numpy(dtype=float))
         for col in VALID_FEATURES
     }
     score_psi_bins = compute_quantile_bins_baseline(val_prob)
 
-    # 仅导出纯文本 LightGBM 原生模型产物 (零 pickle/joblib 反序列化攻击面)
+    # 仅导出纯文本 LightGBM 原生模型产物（零 pickle/joblib 反序列化攻击面）
     artifacts_dir.mkdir(parents=True, exist_ok=True)
     artifact_filename = "lgbm_model.txt"
     model_path = artifacts_dir / artifact_filename
     booster.save_model(str(model_path), num_iteration=best_iter)
-    artifact_sha256 = _sha256_file(model_path)
+    artifact_sha256 = compute_file_sha256(model_path)
 
     metadata: dict[str, Any] = {
         "model_version": model_version,
@@ -472,7 +625,7 @@ def train_and_export(
         "created_at_utc": datetime.now(UTC).isoformat(),
         "data_lineage": {
             "source_filename": data_path.name,
-            "source_sha256": _sha256_file(data_path),
+            "source_sha256": compute_file_sha256(data_path),
             **cleaning_audit,
         },
         "split_protocol": {
@@ -509,7 +662,7 @@ def train_and_export(
         },
     }
 
-    meta_path = artifacts_dir / "model_metadata.json"
+    meta_path = artifacts_dir / METADATA_FILENAME
     meta_path.write_text(
         json.dumps(metadata, indent=2, ensure_ascii=False, allow_nan=False),
         encoding="utf-8",
@@ -518,9 +671,15 @@ def train_and_export(
 
 
 def _parse_args() -> argparse.Namespace:
+    """
+    功能说明：解析命令行训练参数。
+
+    返回：
+        argparse.Namespace: 解析后的 CLI 参数对象。
+    """
     parser = argparse.ArgumentParser(
         description="训练确定性 16 特征 LightGBM 违约预测模型 "
-        "(支持干净基线与 -- tune Optuna)"
+        "(支持干净基线与 --tune Optuna)"
     )
     parser.add_argument("--data-path", type=Path, default=DEFAULT_DATA_PATH)
     parser.add_argument("--artifacts-dir", type=Path, default=DEFAULT_ARTIFACTS_DIR)
@@ -546,6 +705,7 @@ def _parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
+    """功能说明：离线训练 CLI 主入口，执行训练并打印可回填 EVAL-01 的真实盲测指标。"""
     args = _parse_args()
     meta = train_and_export(
         data_path=args.data_path,
@@ -564,7 +724,7 @@ def main() -> None:
     cal = meta["probability_calibration"]
     print("=" * 74)
     print(
-        f"模型版本      : {meta['model_version']}"
+        f"模型版本      : {meta['model_version']} "
         f"(Optuna={meta['tuning_audit']['enabled']})"
     )
     print(f"产物路径      : {args.artifacts_dir / meta['artifact_filename']}")
