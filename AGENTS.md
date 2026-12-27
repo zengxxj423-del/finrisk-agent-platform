@@ -10,12 +10,12 @@
 ## 1. 当前项目快照与维护协议
 
 ### 1.1 当前快照
-- **更新日期**：`2026-12-23`
-- **基线 Git Commit**：`0e53f5e`（完整哈希：`0e53f5e52b2f080b7688d1f310276d9e639b05ba`，分支：`feat/pr2-harness-security-shell`；`main` 基线为 `1f4a69a`）
-- **当前里程碑**：**W1–W2 进行中**
-  - ✅ **PR #1 已完成**：公共契约层（4/4）+ 资产 A 确定性打分微服务（5/5 核心模块 + `v0.1.0` Champion 与 `v0.1.1` 模型产物）
-  - 🚧 **PR #2 进行中**：资产 B Harness 安全壳已完成前两批 6 个模块（Commit 1 `1d240e3`：`config_loader.py`、`audit_logger.py`、`pii_redactor.py`、`input_guard.py`、`redline_guard.py`；Commit 2 `0e53f5e`：`mcp_envelope_guard.py`）；剩余 Commit 3 `sandboxes/rule_sandbox.py`、`sandboxes/sql_sandbox.py` 待实现
-  - ⏳ **待启动闭环**：`scoring_client.py`、`credit_scoring_mcp.py`（并回填 `configs/mcp_tool_hashes.lock.json`）、`eval_baseline/`
+- **更新日期**：`2026-12-28`
+- **基线 Git Commit**：`f716eea`（分支：`main`，已合入 `feat/pr2-harness-security-shell` 全量提交 `1d240e3`..`f716eea`）
+- **当前里程碑**：**W1–W2 收尾阶段（评测基线待落地）**
+  - ✅ **PR #1 已合入 `main`**：公共契约层（4/4）+ 资产 A 确定性打分微服务（5/5 核心模块 + `v0.1.0` Champion 与 `v0.1.1` 模型产物）
+  - ✅ **PR #2 已合入 `main`**：资产 B Harness 安全壳 8/8 核心模块（`1d240e3`、`0e53f5e`、`1cb523a`）+ 跨服务异步客户端与 `mcp==2.3.0` 打分 MCP Server 闭环（`975c96e`，含 `configs/mcp_tool_hashes.lock.json` 真实双指纹回填与真实 FastAPI/LightGBM/SHAP E2E 集成测试）+ `README.md` 目录树同步（`f716eea`）
+  - ⏳ **W1–W2 剩余收尾**：填充 `eval_baseline/cases_v0_1.jsonl` 与实现 `eval_baseline/run_w1_eval.py`（输出 EVAL-01 / EVAL-06 基线报告）
 - **跟踪范围说明**：
   - **纳入跟踪**：生产代码与策略配置（`contracts/`、`configs/`、`services/`、`agent_core/`、`data_pipelines/`、`eval_baseline/`、`.env.example`）。
   - **明确排除**：`tests/` 不纳入本文件符号注册表（仅在第 2.3 节保留 `pytest` 门禁命令）；`notebooks_archive/` 为只读历史遗产归档，**严禁扫描、记录或导入**。
@@ -83,7 +83,7 @@
 | `contracts/monitoring.py` | 公共契约 / W11–W12 | `[STUB]` | 健康检查、PSI/CSI 漂移监控报告与压测汇总契约 |
 | `configs/redlines.yaml` | 策略配置 / W1–W2 | `[DONE]` | `policy_version: 0.2.0`，按 `lgbm-16feat-v0.1.0` 校准的硬红线与 PD 分层 |
 | `configs/runtime_limits.yaml` | 策略配置 / W1–W2 | `[DONE]` | `config_version: 0.1.0`，客户端超时、沙盒上限、Loop/Graph 熔断阈值 |
-| `configs/mcp_tool_hashes.lock.json` | 策略配置 / W1–W2 | `[WIP]` | `score_credit_application` 哈希仍为 `TBD_GENERATE_ON_W1_TOOL_REGISTRATION` |
+| `configs/mcp_tool_hashes.lock.json` | 策略配置 / W1–W2 | `[DONE]` | 已回填 `score_credit_application` 真实双 SHA-256 指纹（`--check-lock` 已验签） |
 | `services/credit_scoring_service/artifact_io.py` | 资产 A / W1 | `[DONE]` | 模型产物目录寻址与流式 SHA-256 哈希计算共用工具 |
 | `services/credit_scoring_service/feature_pipeline.py` | 资产 A / W1 | `[DONE]` | 训练/推理共享 16 维特征清洗、哨兵值截断与衍生流水线 |
 | `services/credit_scoring_service/model_registry.py` | 资产 A / W1 | `[DONE]` | 元数据验签加载与 LightGBM + TreeExplainer 单例推理引擎 |
@@ -97,11 +97,11 @@
 | `agent_core/harness/input_guard.py` | 资产 B / PR #2 | `[DONE]` | 最小权限工具白名单鉴权、输入长度与对抗提示注入检测 |
 | `agent_core/harness/redline_guard.py` | 资产 B / PR #2 | `[DONE]` | 无短路 5 条硬拒贷红线拦截、模型版本校准核对与 PD 分层路由 |
 | `agent_core/harness/mcp_envelope_guard.py` | 资产 B / PR #2 | `[DONE]` | MCP 双指纹 Canonical SHA-256 锁定防 Stale Authority、写操作禁自动重试与运行态 JSON Schema 参数信封校验 |
-| `agent_core/harness/sandboxes/rule_sandbox.py` | 资产 B / PR #2 | `[STUB]` | Python/DSL 风控规则静态 AST 白名单校验与受限执行沙盒 |
-| `agent_core/harness/sandboxes/sql_sandbox.py` | 资产 B / PR #2 | `[STUB]` | 只读 SQL 静态 AST（`sqlglot`）安全校验沙盒（禁 DDL/DML/多语句，强 LIMIT） |
+| `agent_core/harness/sandboxes/rule_sandbox.py` | 资产 B / PR #2 | `[DONE]` | Python/DSL 风控规则静态 AST 白名单校验与零 `eval` 受限执行沙盒（含防溢出与双输入一致性核验） |
+| `agent_core/harness/sandboxes/sql_sandbox.py` | 资产 B / PR #2 | `[DONE]` | 只读 SQL 静态 AST（`sqlglot`）校验沙盒（禁 DDL/DML/多语句/递归 CTE/CTE 遮蔽，强 LIMIT 与去注释重建） |
 | `agent_core/harness/citation_verifier.py` | 资产 B / W3–W4 | `[STUB]` | 后置财报/政策页码与原文引用溯源核验 |
-| `agent_core/clients/scoring_client.py` | 资产 B / W1–W2 | `[STUB]` | 资产 A 异步 HTTP 客户端（超时、断路器、`Trace_ID` 透传） |
-| `agent_core/mcp_servers/credit_scoring_mcp.py` | 资产 B / W1–W2 | `[STUB]` | 基于 `mcp==2.3.0` 将资产 A 封装为标准 MCP Tool |
+| `agent_core/clients/scoring_client.py` | 资产 B / W1–W2 | `[DONE]` | 资产 A 异步 HTTP 客户端（超时、抗取消死锁三态断路器、双向 `X-Trace-Id` 与防跨客串单） |
+| `agent_core/mcp_servers/credit_scoring_mcp.py` | 资产 B / W1–W2 | `[DONE]` | 基于 `mcp==2.3.0` 回调注入封装资产 A 为标准 MCP Tool（含 `--pin-lock` / `--check-lock` CLI） |
 | `agent_core/rag/__init__.py` | 资产 B / W3–W4 | `[STUB]` | 在线混合检索（Milvus RRF + Reranker） |
 | `agent_core/loops/__init__.py` | 资产 B / W5–W6 | `[STUB]` | 规则翻译与风险 SQL 受控自愈 Loop（强熔断） |
 | `agent_core/graph/__init__.py` | 资产 B / W7–W8 | `[STUB]` | ADK/LangGraph 确定性主审批状态机与 HITL 检查点 |
@@ -111,14 +111,10 @@
 | `benchmarks/` & `deploy/` | 运维压测 / W11–W12 | `[STUB]` | 仅 `.gitkeep` 占位（Locust 压测脚本与 Dockerfile/Compose） |
 
 ### 3.2 当前明确待办队列（Next Tasks）
-1. **PR #2 剩余核心（Commit 3，最高优先级）**：
-   - `agent_core/harness/sandboxes/rule_sandbox.py`：消费 `RuleCheckRequest`、`RuleASTResult`、`TranslatedPolicyRule`、`VALID_FEATURES_SET`、`RuleAstSandboxLimits`。
-   - `agent_core/harness/sandboxes/sql_sandbox.py`：消费 `SqlASTResult`、`SqlReadonlySandboxLimits` 与 `sqlglot`。
-2. **W1–W2 跨服务闭环**：
-   - `agent_core/clients/scoring_client.py`：消费 `ScoringClientLimits`、`ScoreRequest`、`ScoreResponse`，遵循 `X-Trace-Id` 与 `max_retries=0`。
-   - `agent_core/mcp_servers/credit_scoring_mcp.py`：基于 `mcp==2.3.0` 注册 `score_credit_application`，复用 `McpToolDefinition.from_mcp_tool`、`build_tool_lock_entry` 与 `McpEnvelopeGuard` 生成真实双指纹（`canonical_schema_sha256` / `input_schema_sha256`）并回填 `configs/mcp_tool_hashes.lock.json`（将其由 `[WIP]` 推进至 `[DONE]`）。
-3. **W1–W2 评测基线**：填充 `eval_baseline/cases_v0_1.jsonl` 并实现 `eval_baseline/run_w1_eval.py`。
-4. **后续里程碑**：W3–W4（`contracts/rag.py`、`data_pipelines/`、`agent_core/rag/`、`citation_verifier.py`）→ W5–W6（`agent_core/loops/`）→ W7–W8（`contracts/workflow.py`、`agent_core/graph/`、`services/agent_gateway/app.py`）→ W11–W12（`contracts/monitoring.py`、`drift_monitor.py`、`benchmarks/`、`deploy/`）。
+1. **W1–W2 评测基线（最高优先级）**：
+   - 填充 `eval_baseline/cases_v0_1.jsonl`（30–50 条手写风控、规则校验、PII 与 Stale Authority 用例，严禁含真实 PII）。
+   - 实现 `eval_baseline/run_w1_eval.py`（一键输出 EVAL-01 / EVAL-06 真实基线指标至 `eval_baseline/reports/`）。
+2. **后续里程碑**：W3–W4（`contracts/rag.py`、`data_pipelines/`、`agent_core/rag/`、`citation_verifier.py`）→ W5–W6（`agent_core/loops/`）→ W7–W8（`contracts/workflow.py`、`agent_core/graph/`、`services/agent_gateway/app.py`）→ W11–W12（`contracts/monitoring.py`、`drift_monitor.py`、`benchmarks/`、`deploy/`）。
 
 ---
 
@@ -205,10 +201,10 @@
 - `loop_controls`：`max_steps: 4`、`max_token_budget: 16000`、`max_consecutive_same_errors: 2`、`context_compression_token_threshold: 10000`
 - `graph_controls`：`max_subflow_depth: 2`、`max_parallel_subflows: 4`、`subflow_timeout_seconds: 30.0`
 
-#### `configs/mcp_tool_hashes.lock.json` `[WIP]`
+#### `configs/mcp_tool_hashes.lock.json` `[DONE]`
 - `lock_version: "0.1.0"`、`hash_algorithm: "sha256"`
 - `policy`：`strict_pinning: true`、`block_on_mismatch: true`、`forbid_auto_retry_side_effects: ["IDEMPOTENT_WRITE", "NON_IDEMPOTENT_WRITE"]`
-- `tools.score_credit_application`：`version: "0.1.0"`、`side_effect_level: "READ_ONLY"`、`allow_auto_retry: false`、`canonical_schema_sha256: "TBD_GENERATE_ON_W1_TOOL_REGISTRATION"`（⚠️ 待 MCP 工具注册时回填真实 64 位小写 SHA-256）
+- `tools.score_credit_application`：`version: "0.1.0"`、`side_effect_level: "READ_ONLY"`、`allow_auto_retry: false`、`canonical_schema_sha256: "95ceb8d2fd8dc0c8d0f0a16b85a2afed0fd6d854c9da2a11174e6af34f765a03"`、`input_schema_sha256: "d218f3a845bf68dfb5de700fb9002c1c31018809def58a0d7e5931d4e6ed33cb"`（由 `credit_scoring_mcp --pin-lock` 生成并通过 `--check-lock` 验签）
 
 #### `.env`（环境变量约定）
 - 全局：`APP_ENV`、`LOG_LEVEL`、`AUDIT_LOG_PATH`
@@ -371,11 +367,57 @@
   - `@classmethod from_json(cls, path: str | Path, *, approved_input_schemas: dict[str, dict[str, Any]] | None = None, reject_unknown_properties: bool = True, audit_logger: StructuredAuditLogger | None = None) -> McpEnvelopeGuard`
   - `verify_call(self, request: McpToolCallRequest) -> GuardrailResult` — 四阶段短路核验（锁文件哈希合法性 → 副作用与自动重试策略 → Canonical/Input 双指纹漂移分级处置 → 运行态参数信封校验），并统一落盘 `AuditEvent`
 
+#### `agent_core/harness/sandboxes/__init__.py` `[DONE]`
+- **统一导出（`__all__`）**：`RuleSandbox`、`RuleSandboxError`、`SqlSandbox`、`compile_policy_rule`。
+
+#### `agent_core/harness/sandboxes/rule_sandbox.py` `[DONE]`
+- **模块常量**：`MAX_AST_DEPTH = 32`、`ALLOWED_RULE_OPERATORS: frozenset[str]`（`>`、`>=`、`<`、`<=`、`==`、`!=`）
+- **异常类**：`RuleSandboxError(ValueError)` — 规则静态拦截或受限 AST 求值异常
+- **公共函数**：`compile_policy_rule(policy_rule: TranslatedPolicyRule) -> str` — 将结构化 `TranslatedPolicyRule` 编译为确定性 Python 布尔表达式
+- **类 `RuleSandbox`**：
+  - 零 `eval` / 零 `exec` 纯 AST 递归求值器，严格区分布尔谓词与数值子表达式，拦截函数调用、属性访问、导入、幂运算、超大整数 `OverflowError`、非有限浮点、除零、无特征永真式及长度/节点数/深度超限
+  - `__init__(self, limits: RuleAstSandboxLimits, *, allowed_features: frozenset[str] = VALID_FEATURES_SET, audit_logger: StructuredAuditLogger | None = None) -> None`
+  - `@classmethod from_runtime_limits_yaml(cls, path: str | Path, *, allowed_features: frozenset[str] = VALID_FEATURES_SET, audit_logger: StructuredAuditLogger | None = None) -> RuleSandbox`
+  - `validate_expression(self, expression: str, *, trace_id: str, case_id: str | None = None) -> RuleASTResult`
+  - `evaluate(self, expression: str, features: Mapping[str, float | int], *, trace_id: str, case_id: str | None = None) -> bool`
+  - `check_request(self, request: RuleCheckRequest, *, case_id: str | None = None) -> RuleASTResult` — 支持结构化规则编译、双输入（`expression` + `policy_rule`）规范化 AST 一致性核验与可选 `sample_features` 试跑
+
+#### `agent_core/harness/sandboxes/sql_sandbox.py` `[DONE]`
+- **模块常量**：`DEFAULT_SQL_DIALECT = 'postgres'`、`FORBIDDEN_SYSTEM_SCHEMAS: frozenset[str]`、`FORBIDDEN_SYSTEM_TABLES: frozenset[str]`、`FORBIDDEN_SQL_FUNCTIONS: frozenset[str]`（覆盖 Postgres/MySQL/MSSQL 与 SQLite `load_extension`、`sqlite_compileoption_get`）
+- **类 `SqlSandbox`**：
+  - 仅允许单条 `SELECT` / `UNION` / `INTERSECT` / `EXCEPT`；全树拦截 DDL/DML、可写 CTE、`WITH RECURSIVE`（默认禁用防 DoS）、`SELECT INTO`、行锁与危险函数；按严格词法作用域提取物理表防 CTE 同名遮蔽绕过；强制注入或截断 `LIMIT` 并剥离注释重建安全 SQL
+  - `__init__(self, limits: SqlReadonlySandboxLimits, *, dialect: str = DEFAULT_SQL_DIALECT, allowed_tables: frozenset[str] | None = None, allow_recursive_cte: bool = False, audit_logger: StructuredAuditLogger | None = None) -> None`
+  - `@classmethod from_runtime_limits_yaml(cls, path: str | Path, *, dialect: str = DEFAULT_SQL_DIALECT, allowed_tables: frozenset[str] | None = None, allow_recursive_cte: bool = False, audit_logger: StructuredAuditLogger | None = None) -> SqlSandbox`
+  - `validate_sql(self, sql: str, *, trace_id: str, case_id: str | None = None) -> SqlASTResult`
+
+#### `agent_core/clients/__init__.py` & `agent_core/clients/scoring_client.py` `[DONE]`
+- **包导出（`__all__`）**：`CircuitBreakerState`、`ScoringCircuitOpenError`、`ScoringClient`、`ScoringClientError`、`ScoringHttpError`、`ScoringResponseMismatchError`、`ScoringTimeoutError`、`ScoringTransportError`
+- **模块常量 / 类型别名**：`DEFAULT_SCORING_BASE_URL = 'http://127.0.0.1:8001'`、`TRACE_HEADER_NAME = 'X-Trace-Id'`、`HEALTH_ENDPOINT = '/health'`、`SCORE_ENDPOINT = '/v1/score'`、`HTTP_OK = 200`、`HTTP_SERVER_ERROR_MIN = 500`、`MAX_ERROR_DETAIL_CHARS = 200`、`TRANSIENT_HTTP_STATUS_CODES = frozenset({502, 503, 504})`、`CircuitBreakerState = Literal['CLOSED', 'OPEN', 'HALF_OPEN']`
+- **异常层级**：`ScoringClientError(RuntimeError)` ← `ScoringCircuitOpenError` / `ScoringTimeoutError` / `ScoringTransportError` / `ScoringHttpError(status_code, detail)` / `ScoringResponseMismatchError`
+- **类 `ScoringClient`**：
+  - `__init__(self, *, base_url: str | None = None, limits: ScoringClientLimits, audit_logger: StructuredAuditLogger | None = None, http_client: httpx.AsyncClient | None = None, transport: httpx.AsyncBaseTransport | None = None, trust_env: bool = False, clock: Callable[[], float] = time.monotonic) -> None`
+  - `@classmethod from_runtime_limits_yaml(cls, path: str | Path, *, ...) -> ScoringClient`
+  - 属性：`base_url`、`limits`、`circuit_state`、`consecutive_failures`；异步上下文管理器 `__aenter__` / `__aexit__` / `aclose()`
+  - `async health(self, *, trace_id: str | None = None) -> ScoringHealthResponse`
+  - `async score(self, request: ScoreRequest) -> ScoreResponse` — 遵循 `max_retries=0`、三态断路器（含 `finally` 抗 `CancelledError` 探测锁死锁、4xx 不误熔断）、`X-Trace-Id` 双向核验与 `case_id`/`trace_id` 防跨客串单
+
+#### `agent_core/mcp_servers/__init__.py` & `agent_core/mcp_servers/credit_scoring_mcp.py` `[DONE]`
+- **包导出（PEP 562 `__getattr__` 延迟导出，避免 `python -m` 触发 `runpy` 告警）**：`CreditScoringMcpService`、`McpToolBlockedError`、`McpToolValidationError`、`SCORE_TOOL_DESCRIPTION`、`SCORE_TOOL_NAME`、`SCORE_TOOL_VERSION`、`SERVER_NAME`、`build_score_mcp_tool`、`build_score_tool_definition`、`create_mcp_server`、`pin_tool_lock_file`、`verify_tool_lock_file`
+- **模块常量**：`SERVER_NAME = 'finrisk-credit-scoring-mcp'`、`SCORE_TOOL_NAME = 'score_credit_application'`、`SCORE_TOOL_VERSION = '0.1.0'`、`SCORE_TOOL_DESCRIPTION`、`DEFAULT_LOCK_FILE`、`DEFAULT_RUNTIME_LIMITS_FILE`、`DEFAULT_SERVICE_CALLER_ID = 'mcp-service-account'`、`MIN_TRACE_ID_LENGTH = 8`、`MAX_TRACE_ID_LENGTH = 64`
+- **异常类**：`McpToolBlockedError(PermissionError)`（携带 `guardrail_result: GuardrailResult`）、`McpToolValidationError(ValueError)`
+- **公共函数**：
+  - `build_score_mcp_tool() -> Tool` — 使用 `ScoreRequest.model_json_schema(by_alias=False)` 构造 `mcp==2.3.0` 官方 `Tool`
+  - `build_score_tool_definition() -> McpToolDefinition`
+  - `pin_tool_lock_file(lock_path: str | Path = DEFAULT_LOCK_FILE, *, tool_def: McpToolDefinition | None = None, version: str = SCORE_TOOL_VERSION) -> ToolLockEntry`
+  - `verify_tool_lock_file(lock_path: str | Path = DEFAULT_LOCK_FILE, *, tool_def: McpToolDefinition | None = None) -> bool`
+  - `create_mcp_server(service: CreditScoringMcpService) -> Server[Any]` — 基于 `mcp==2.3.0` `on_list_tools` / `on_call_tool` 回调注入，受控异常转为结构化 `CallToolResult(..., is_error=True)`
+  - `main(argv: list[str] | None = None) -> None` — CLI 支持 `--pin-lock`、`--check-lock` 与 stdio 启动
+- **类 `CreditScoringMcpService`**：
+  - `__init__(self, *, scoring_client: ScoringClient, envelope_guard: McpEnvelopeGuard, input_guard: InputGuard | None = None, tool_definition: McpToolDefinition | None = None, audit_logger: StructuredAuditLogger | None = None, default_caller_id: str = DEFAULT_SERVICE_CALLER_ID) -> None`
+  - `@classmethod from_configs(cls, *, runtime_limits_path=None, lock_file_path=None, scoring_base_url=None, audit_log_path=None, pin_schema_cache=True) -> CreditScoringMcpService`
+  - `async invoke_score_application(self, arguments: dict[str, Any], *, caller: CallerContext | None = None, retry_attempt: int = 0, observed_tool: McpToolDefinition | None = None) -> ScoreResponse`（全链路：明文 PII `case_id` 拦截 → 最小权限 `InputGuard`（缺省 `caller` 自动降级 `service_account`）→ `McpEnvelopeGuard` → `ScoreRequest` 防穿越 → `ScoringClient`）
+
 #### `agent_core/`、`data_pipelines/`、`eval_baseline/` 预留占位（待消费的已有契约）
-- `agent_core/harness/sandboxes/rule_sandbox.py` `[STUB]`（PR #2）：应复用 `RuleCheckRequest`、`RuleASTResult`、`TranslatedPolicyRule`、`VALID_FEATURES_SET`、`RuleAstSandboxLimits`。
-- `agent_core/harness/sandboxes/sql_sandbox.py` `[STUB]`（PR #2）：应复用 `SqlASTResult`、`SqlReadonlySandboxLimits`、`sqlglot`。
-- `agent_core/clients/scoring_client.py` `[STUB]`（W1–W2）：应复用 `ScoringClientLimits`、`ScoreRequest`、`ScoreResponse`、`ScoringHealthResponse`。
-- `agent_core/mcp_servers/credit_scoring_mcp.py` `[STUB]`（W1–W2）：应经由 `scoring_client.py` 使用 `mcp==2.3.0` 注册 `score_credit_application`，复用 `McpToolDefinition.from_mcp_tool`、`build_tool_lock_entry`、`McpEnvelopeGuard` 并更新 `configs/mcp_tool_hashes.lock.json`。
 - `agent_core/harness/citation_verifier.py` `[STUB]`（W3–W4）：后置引用页码与原文核验。
 - `agent_core/rag/__init__.py` `[STUB]`（W3–W4）：Milvus RRF 混合检索与 Reranker。
 - `agent_core/loops/__init__.py` `[STUB]`（W5–W6）：受控自愈 Loop（消费 `LoopControlsLimits`）。
@@ -447,17 +489,55 @@
 | `mcp_envelope_guard` | `MCP_STALE_AUTHORITY_SCHEMA_DRIFT` | `DENY` / `HOLD_FOR_HITL` | Schema 哈希失配（`block_on_mismatch=True` 时 `DENY`，覆盖 Case-SA-01/SA-02） |
 | `mcp_envelope_guard` | `MCP_ARGUMENT_ENVELOPE_VIOLATION` | `DENY` | 运行态参数违反已批准 `inputSchema` 信封（越界、缺必填、多余属性或 `NaN/Inf`） |
 | `mcp_envelope_guard` | `MCP_ENVELOPE_VERIFIED` | `ALLOW` | 通过全部四阶段安全信封核验 |
+| `rule_sandbox` | `RULE_AST_SAFE` | `ALLOW` | 规则表达式通过静态 AST 白名单校验（及可选试跑） |
+| `rule_sandbox` | `RULE_EVAL_EXECUTED` | `ALLOW` | 零 `eval` AST 沙盒求值成功执行 |
+| `rule_sandbox` | `RULE_EMPTY_EXPRESSION` | `DENY` | 规则表达式为空或仅空白字符 |
+| `rule_sandbox` | `RULE_LENGTH_LIMIT_EXCEEDED` | `DENY` | 超过 `max_code_length_chars` 上限 |
+| `rule_sandbox` | `RULE_SYNTAX_ERROR` | `DENY` | Python 表达式语法解析失败 |
+| `rule_sandbox` | `RULE_AST_NODE_LIMIT_EXCEEDED` | `DENY` | AST 节点总数超过 `max_ast_nodes` 上限 |
+| `rule_sandbox` | `RULE_AST_DEPTH_EXCEEDED` | `DENY` | AST 嵌套深度超过 `MAX_AST_DEPTH`（32） |
+| `rule_sandbox` | `RULE_AST_VIOLATION` | `DENY` | 含未授权节点/特征/操作符、大整数溢出或无特征永真式 |
+| `rule_sandbox` | `RULE_POLICY_EXPRESSION_MISMATCH` | `DENY` | 同时提供 `expression` 与 `policy_rule` 但规范化 AST 不一致 |
+| `rule_sandbox` | `RULE_EVAL_MISSING_FEATURE` | `DENY` | 求值或试跑样本缺少表达式引用特征 |
+| `rule_sandbox` | `RULE_EVAL_INVALID_VALUE` | `DENY` | 求值或试跑样本特征值非数值或非有限浮点 |
+| `rule_sandbox` | `RULE_EVAL_RUNTIME_ERROR` | `DENY` | 求值或试跑期触发除零、算术溢出或执行超时 |
+| `sql_sandbox` | `SQL_AST_SAFE` | `ALLOW` | 只读 SQL 通过静态 AST 安全核验并完成 LIMIT 规范化 |
+| `sql_sandbox` | `SQL_NULL_BYTE_FORBIDDEN` | `DENY` | SQL 包含空字节 `\x00` |
+| `sql_sandbox` | `SQL_EMPTY_QUERY` | `DENY` | SQL 为空或无可执行语句 |
+| `sql_sandbox` | `SQL_LENGTH_LIMIT_EXCEEDED` | `DENY` | 超过 `max_query_length_chars` 上限 |
+| `sql_sandbox` | `SQL_PARSE_ERROR` | `DENY` | `sqlglot` 语法解析失败 |
+| `sql_sandbox` | `SQL_MULTI_STATEMENT_FORBIDDEN` | `DENY` | 检测到分号堆叠多语句 |
+| `sql_sandbox` | `SQL_NON_READONLY_STATEMENT` | `DENY` | 含 DDL/DML、可写 CTE、`SELECT INTO`、行锁或写副作用函数 |
+| `sql_sandbox` | `SQL_RECURSIVE_CTE_FORBIDDEN` | `DENY` | 默认禁用的 `WITH RECURSIVE` 递归 CTE（防 DoS） |
+| `sql_sandbox` | `SQL_FORBIDDEN_FUNCTION` | `DENY` | 命中 `FORBIDDEN_SQL_FUNCTIONS` 危险函数黑名单 |
+| `sql_sandbox` | `SQL_SYSTEM_TABLE_FORBIDDEN` | `DENY` | 访问系统库/系统表，或 CTE 别名遮蔽系统表 |
+| `sql_sandbox` | `SQL_TABLE_NOT_ALLOWED` | `DENY` | 真实物理表不在 `allowed_tables` 白名单内 |
+| `sql_sandbox` | `SQL_INVALID_LIMIT` | `DENY` | `LIMIT` / `FETCH` 出现 0 或负数 |
+| `sql_sandbox` | `SQL_AST_VIOLATION` | `DENY` | 其他只读 SQL AST 违规兜底 |
+| `scoring_client` | `SCORING_CLIENT_OK` | `ALLOW` | 资产 A 打分请求成功且通过防跨客串单核验 |
+| `scoring_client` | `SCORING_CLIENT_CIRCUIT_OPEN` | `DENY` | 断路器处于 OPEN 或 HALF_OPEN 探测占位状态，快速失败 |
+| `scoring_client` | `SCORING_CLIENT_TIMEOUT` | `DENY` | 资产 A 请求连接或读取超时 |
+| `scoring_client` | `SCORING_CLIENT_TRANSPORT_ERROR` | `DENY` | 资产 A 网络传输层异常 |
+| `scoring_client` | `SCORING_CLIENT_UPSTREAM_5XX` | `DENY` | 资产 A 返回 5xx 服务端错误（计入断路器） |
+| `scoring_client` | `SCORING_CLIENT_CLIENT_4XX` | `DENY` | 资产 A 返回 4xx 客户端错误（不误触发断路器） |
+| `scoring_client` | `SCORING_CLIENT_INVALID_RESPONSE` | `DENY` | 资产 A 响应体不符合 `ScoreResponse` 契约 |
+| `scoring_client` | `SCORING_CLIENT_RESPONSE_MISMATCH` | `DENY` | 响应 `X-Trace-Id` 头或 body `case_id`/`trace_id` 与请求不一致（防串单） |
+| `credit_scoring_mcp` | `MCP_RAW_PII_IN_CASE_ID` | `DENY` | 调用方将明文身份证/手机号/邮箱填入 `case_id`，前置拦截防污日志 |
+| `credit_scoring_mcp` | `MCP_SCORE_REQUEST_CONTRACT_INVALID` | `DENY` | 未通过 `ScoreRequest` 领域契约（如裸时间或时间穿越） |
+| `credit_scoring_mcp` | `MCP_UNKNOWN_TOOL` | `DENY` | `tools/call` 请求未注册工具名（返回 `is_error=True`） |
+| `credit_scoring_mcp` | `MCP_SCORING_UPSTREAM_ERROR` | `DENY` | 下游 `ScoringClientError` 封装为标准 MCP `is_error=True` |
 
 - `redline_guard` 5 条硬拒贷 `triggered_redlines` 前缀：`PD_AUTO_REJECT`、`PAST_DUE_90_PLUS_REJECT`、`DTI_WITH_INCOME_REJECT`、`BLACKLIST_HIT_REJECT`、`SANCTION_OR_AML_HIT_REJECT`。
 - `redline_guard` 返回的 `metadata` 固定键：`policy_version`、`calibrated_model_version`、`observed_model_version`、`model_version_mismatch`、`risk_tier`、`redline_triggered`、`requires_deep_dd`、`requires_hitl`、`dti_redline_evaluated`、`triggered_redlines`。
 
-### 5.4 六条关键业务防坑红线
+### 5.4 七条关键业务防坑红线
 1. **Point-in-Time 防穿越**：`RawCreditFeatures` 的 `decision_time` 与 `feature_snapshot_time` 必须显式带时区且满足 `feature_snapshot_time <= decision_time`。
 2. **DTI 红线严禁用填充后月收入**：构造 `RedlineEvaluationInput` 时必须优先使用 `RedlineEvaluationInput.from_scoring_result(raw_features, score_response, ...)`，确保 `raw_monthly_income` 来自未填充的 `raw_features.monthly_income`。
 3. **模型版本与红线阈值强绑定**：若资产 A 返回的 `model_version` 与 `configs/redlines.yaml` 的 `calibrated_model_version` 不一致，禁止自动放行，必须 `HOLD_FOR_HITL`。
 4. **副作用工具禁自动重试**：任何 `side_effect_level != "READ_ONLY"` 的工具强制 `allow_auto_retry = False`（契约层、配置加载层与 `McpEnvelopeGuard` 三重校验）。
 5. **审计日志零明文 PII**：`StructuredAuditLogger.record()` 写盘前会用 `_AUDIT_PII_SENTINEL_RE` 扫描 `case_id`、`reason_code`、`component`，命中即抛 `ValueError` 拒写。
 6. **MCP 双指纹 Fail-Closed 与缓存验签**：锁文件存在 `TBD` 占位符时运行态必拒；初始化 `McpEnvelopeGuard` 若传入 `approved_input_schemas` 缓存，锁文件必须同步配置合法 64 位 `input_schema_sha256` 且哈希一致，否则启动期直接抛 `ValueError`。
+7. **双沙盒零逃逸与词法作用域隔离**：`RuleSandbox` 严禁引入 `eval`/`exec`，必须安全拦截超大整数 `OverflowError` 及 `expression`/`policy_rule` 双输入语义分叉；`SqlSandbox` 必须按词法作用域（`node.args.get("with")`）提取真实物理表，防止非递归自引用或子查询 CTE 遮蔽绕过白名单，并默认禁用 `WITH RECURSIVE` DoS 炸弹。
 
 ---
 
@@ -471,6 +551,25 @@
 - **验证情况**：（实际执行过的 `ruff` / `mypy` / `pytest` / 评测结果，严禁虚构）
 - **下一步**：<明确待办项>
 ```
+
+### [2026-12-27 ~ 2026-12-28] W1–W2 跨服务闭环与 PR #2 合入 `main` (DONE)
+- **相关提交**：`975c96e` → `f716eea`（已 Fast-Forward 合入 `main` 并清理远端旧特性分支）
+- **新增 / 变更模块**：
+  - `agent_core/clients/{__init__,scoring_client}.py` `[STUB]` → `[DONE]`：落地 `ScoringClient`（三态断路器 + 抗 `CancelledError` 死锁释放探测锁 + 4xx 不误熔断 + `trust_env=False` + 双向 `X-Trace-Id` 与 `case_id`/`trace_id` 防跨客串单）。
+  - `agent_core/mcp_servers/{__init__,credit_scoring_mcp}.py` `[STUB]` → `[DONE]`：基于 `mcp==2.3.0` 回调注入实现 `create_mcp_server`、`CreditScoringMcpService`（默认最小权限 `service_account` 鉴权、拦截恶意 `case_id` 明文 PII、标准 `is_error=True` 错误封装）及 `--pin-lock` / `--check-lock` CLI；`__init__.py` 采用 PEP 562 延迟导出消除 `runpy` 告警。
+- **配置 / 契约变更**：`configs/mcp_tool_hashes.lock.json` `[WIP]` → `[DONE]`（回填 `score_credit_application` 真实双指纹 `canonical=95ceb8d2...` / `input=d218f3a8...`）；`README.md` 同步目录树（`f716eea`）。
+- **验证情况**：`credit_scoring_mcp --check-lock` 零告警验签通过；全仓 `ruff check` 零告警；`mypy contracts services agent_core`（38 文件）零错误；`pytest tests/unit tests/security tests/integration -v` **100/100 通过**（含基于 `httpx.ASGITransport` 的真实 MCP Server ↔ FastAPI 资产 A ↔ LightGBM/SHAP ↔ `RedlineGuard` 端到端集成测试）。
+- **下一步**：完成 W1–W2 收尾 — 填充 `eval_baseline/cases_v0_1.jsonl` 并实现 `eval_baseline/run_w1_eval.py` 输出 EVAL-01 / EVAL-06 基线报告。
+
+### [2026-12-23] PR #2 Commit 3 (DONE) — Python/DSL 规则零 `eval` 沙盒与只读 SQL 词法作用域沙盒
+- **相关提交**：`1cb523ab9c2ed3f62674ac9b92fd1507aa9a2465`（`1cb523a`）
+- **新增 / 变更模块**：
+  - `agent_core/harness/sandboxes/__init__.py` `[STUB]` → `[DONE]`：统一导出 `RuleSandbox`、`RuleSandboxError`、`SqlSandbox`、`compile_policy_rule`。
+  - `agent_core/harness/sandboxes/rule_sandbox.py` `[STUB]` → `[DONE]`：落地 `RuleSandbox`、`RuleSandboxError`、`compile_policy_rule`（零 `eval` AST 递归求值、布尔/数值双层白名单、超大整数 `OverflowError` 防护、双输入 AST 一致性核验与 `sample_features` 试跑）。
+  - `agent_core/harness/sandboxes/sql_sandbox.py` `[STUB]` → `[DONE]`：落地 `SqlSandbox`（`sqlglot` 单语句只读校验、词法作用域 CTE 防同名遮蔽绕过、默认禁 `WITH RECURSIVE` DoS、覆盖 SQLite `load_extension` 等危险函数、强制 `LIMIT` 注入/截断与去注释安全 SQL 重建）。
+- **配置 / 契约变更**：无（直接消费 `contracts/rules.py`、`contracts/credit_features.py` 与 `configs/runtime_limits.yaml`；同步清理废弃空桩并更新 `docs/architecture/project_structure.md`）。
+- **验证情况**：全仓 `ruff check` 零告警；`mypy contracts services agent_core`（38 个源文件）零错误；`pytest tests/unit tests/security -v` **88/88 通过**（含 CTE 遮蔽、递归 CTE、SQLite RCE、400 位大整数溢出与双输入冲突等全部红队用例）。
+- **下一步**：合入 PR #2 至 `main`，进入 W1–W2 跨服务闭环 — 实现 `agent_core/clients/scoring_client.py` 与 `agent_core/mcp_servers/credit_scoring_mcp.py`，回填 `configs/mcp_tool_hashes.lock.json` 真实双指纹并落地 `eval_baseline/`。
 
 ### [2026-12-23] PR #2 Commit 2 (DONE) — MCP 安全信封护栏（双指纹锁定 + 副作用禁重试 + 参数信封）
 - **相关提交**：`0e53f5e52b2f080b7688d1f310276d9e639b05ba`（`0e53f5e`）
