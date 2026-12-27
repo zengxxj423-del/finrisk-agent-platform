@@ -14,7 +14,8 @@
       "version": "0.1.0",
       "side_effect_level": "READ_ONLY",
       "allow_auto_retry": false,
-      "canonical_schema_sha256": "TBD_GENERATE_ON_W1_TOOL_REGISTRATION",
+      "canonical_schema_sha256": "95ceb8d2fd8dc0c8d0f0a16b85a2afed0fd6d854c9da2a11174e6af34f765a03",
+      "input_schema_sha256": "d218f3a845bf68dfb5de700fb9002c1c31018809def58a0d7e5931d4e6ed33cb",
       "description": "调用资产 A 确定性风控违约打分微服务，返回 PD、风险分层与 SHAP 归因"
     }
   }

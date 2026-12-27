@@ -157,9 +157,30 @@ def test_canonical_hash_is_key_order_invariant() -> None:
     ) == compute_input_schema_sha256(tool_b.input_schema)
 
 
-def test_real_lock_file_fails_closed_on_tbd_placeholder() -> None:
+def test_unpinned_tbd_placeholder_lock_fails_closed() -> None:
     logger = StructuredAuditLogger()
-    guard = McpEnvelopeGuard.from_json(LOCK_FILE_PATH, audit_logger=logger)
+    tbd_lock = McpToolLockFile(
+        lock_version="0.1.0",
+        hash_algorithm="sha256",
+        policy=ToolLockPolicy(
+            strict_pinning=True,
+            block_on_mismatch=True,
+            forbid_auto_retry_side_effects=[
+                "IDEMPOTENT_WRITE",
+                "NON_IDEMPOTENT_WRITE",
+            ],
+        ),
+        tools={
+            "score_credit_application": ToolLockEntry(
+                version="0.1.0",
+                side_effect_level="READ_ONLY",
+                allow_auto_retry=False,
+                canonical_schema_sha256="TBD_GENERATE_ON_W1_TOOL_REGISTRATION",
+                description="placeholder test",
+            ),
+        },
+    )
+    guard = McpEnvelopeGuard(tbd_lock, audit_logger=logger)
     res = guard.verify_call(
         McpToolCallRequest(
             trace_id="trace-tbd-0001",
