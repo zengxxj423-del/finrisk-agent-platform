@@ -151,6 +151,7 @@ python -m eval_baseline.run_w1_eval
 ```text
 finrisk-agent-platform/
 ├── README.md                                  # 项目说明文档（本文件）
+├── AGENTS.md                                  # LLM/Agent 协作规范、全仓代码符号注册表与开发进度台账
 ├── .gitignore                                 # 金融合规级忽略规则（隔离密钥、PII、大权重、日志）
 ├── .env.example                               # 环境变量配置模板
 ├── pyproject.toml                             # 项目元数据、分组依赖与 ruff/mypy/pytest 配置
@@ -175,6 +176,7 @@ finrisk-agent-platform/
 │   ├── credit_scoring_service/                # 【资产 A】确定性风控打分微服务
 │   │   ├── __init__.py
 │   │   ├── app.py                             # FastAPI 服务入口
+│   │   ├── artifact_io.py                     # 模型产物路径解析与流式 SHA-256 校验工具
 │   │   ├── feature_pipeline.py                # 训练/推理共享特征对齐与防时间穿越校验
 │   │   ├── model_registry.py                  # 模型加载、元数据与代价敏感决策阈值管理
 │   │   ├── drift_monitor.py                   # [W11-W12 预留] PSI/CSI 漂移监控模块
@@ -198,6 +200,7 @@ finrisk-agent-platform/
 │   │   ├── redline_guard.py                   # 后置金融拒贷红线硬拦截
 │   │   ├── citation_verifier.py               # [W3-W4 预留] 后置财报/政策引用页码溯源核验
 │   │   ├── audit_logger.py                    # 结构化 JSONL 审计日志与全链路 Trace_ID 落盘
+│   │   ├── config_loader.py                   # Harness 配置文件强类型加载器（启动期 Fail-Fast 契约校验）
 │   │   └── sandboxes/                         # 双语言独立安全沙盒
 │   │       ├── __init__.py
 │   │       ├── rule_sandbox.py                # Python/DSL 规则 AST 白名单校验与受限执行
