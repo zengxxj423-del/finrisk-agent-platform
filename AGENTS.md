@@ -10,12 +10,13 @@
 ## 1. 当前项目快照与维护协议
 
 ### 1.1 当前快照
-- **更新日期**：`2026-12-28`
-- **基线 Git Commit**：`f716eea`（分支：`main`，已合入 `feat/pr2-harness-security-shell` 全量提交 `1d240e3`..`f716eea`）
-- **当前里程碑**：**W1–W2 收尾阶段（评测基线待落地）**
+- **更新日期**：`2027-01-02`
+- **基线 Git Commit**：`95e3381`（分支：`main`，已合入 `feat/pr3-w1-eval-baseline` 并清理已合并分支）
+- **当前里程碑**：**W1–W2 里程碑全面收官（进入 W3–W4 多模态财报 RAG 与数据治理阶段）**
   - ✅ **PR #1 已合入 `main`**：公共契约层（4/4）+ 资产 A 确定性打分微服务（5/5 核心模块 + `v0.1.0` Champion 与 `v0.1.1` 模型产物）
   - ✅ **PR #2 已合入 `main`**：资产 B Harness 安全壳 8/8 核心模块（`1d240e3`、`0e53f5e`、`1cb523a`）+ 跨服务异步客户端与 `mcp==2.3.0` 打分 MCP Server 闭环（`975c96e`，含 `configs/mcp_tool_hashes.lock.json` 真实双指纹回填与真实 FastAPI/LightGBM/SHAP E2E 集成测试）+ `README.md` 目录树同步（`f716eea`）
-  - ⏳ **W1–W2 剩余收尾**：填充 `eval_baseline/cases_v0_1.jsonl` 与实现 `eval_baseline/run_w1_eval.py`（输出 EVAL-01 / EVAL-06 基线报告）
+  - ✅ **PR #3 已合入 `main`**（`95e3381`）：资产 C W1–W2 评测基线（`eval_baseline/cases_v0_1.jsonl` 49 条零真实 PII 用例 + `eval_baseline/run_w1_eval.py` + `EVAL-01/EVAL-06` 双格式基线报告 49/49 PASS）+ `InputGuard` NFKC/零宽抗混淆与有界修饰词防注入加固
+  - ⏳ **下一里程碑（W3–W4）**：多模态财报混合检索 RAG、页码引用溯源核验（`citation_verifier.py`）与资产 C 离线金融文档数据治理流水线（`contracts/rag.py`、`data_pipelines/`、`agent_core/rag/`）
 - **跟踪范围说明**：
   - **纳入跟踪**：生产代码与策略配置（`contracts/`、`configs/`、`services/`、`agent_core/`、`data_pipelines/`、`eval_baseline/`、`.env.example`）。
   - **明确排除**：`tests/` 不纳入本文件符号注册表（仅在第 2.3 节保留 `pytest` 门禁命令）；`notebooks_archive/` 为只读历史遗产归档，**严禁扫描、记录或导入**。
@@ -60,7 +61,7 @@
 - **CI 必过验证命令**（对齐 `.github/workflows/ci.yml`）：
   ```bash
   ruff check contracts services agent_core data_pipelines eval_baseline tests
-  mypy contracts services agent_core
+  mypy contracts services agent_core eval_baseline
   pytest tests/unit tests/security -v
   ```
 
@@ -94,7 +95,7 @@
 | `agent_core/harness/config_loader.py` | 资产 B / PR #2 | `[DONE]` | YAML/JSON 策略配置强类型加载器（启动期 Fail-Fast 契约校验） |
 | `agent_core/harness/audit_logger.py` | 资产 B / PR #2 | `[DONE]` | 线程安全 JSONL 审计日志记录器（含写盘前明文 PII 防泄露哨兵） |
 | `agent_core/harness/pii_redactor.py` | 资产 B / PR #2 | `[DONE]` | 前置会话级 PII 脱敏器（身份证/Luhn银行卡/手机号/邮箱 + TTL 内存映射） |
-| `agent_core/harness/input_guard.py` | 资产 B / PR #2 | `[DONE]` | 最小权限工具白名单鉴权、输入长度与对抗提示注入检测 |
+| `agent_core/harness/input_guard.py` | 资产 B / PR #2 & PR #3 | `[DONE]` | 最小权限工具白名单鉴权、输入长度熔断、NFKC/零宽抗混淆与有界修饰词提示注入防线 |
 | `agent_core/harness/redline_guard.py` | 资产 B / PR #2 | `[DONE]` | 无短路 5 条硬拒贷红线拦截、模型版本校准核对与 PD 分层路由 |
 | `agent_core/harness/mcp_envelope_guard.py` | 资产 B / PR #2 | `[DONE]` | MCP 双指纹 Canonical SHA-256 锁定防 Stale Authority、写操作禁自动重试与运行态 JSON Schema 参数信封校验 |
 | `agent_core/harness/sandboxes/rule_sandbox.py` | 资产 B / PR #2 | `[DONE]` | Python/DSL 风控规则静态 AST 白名单校验与零 `eval` 受限执行沙盒（含防溢出与双输入一致性核验） |
@@ -106,15 +107,17 @@
 | `agent_core/loops/__init__.py` | 资产 B / W5–W6 | `[STUB]` | 规则翻译与风险 SQL 受控自愈 Loop（强熔断） |
 | `agent_core/graph/__init__.py` | 资产 B / W7–W8 | `[STUB]` | ADK/LangGraph 确定性主审批状态机与 HITL 检查点 |
 | `data_pipelines/__init__.py` | 资产 C / W3–W4 | `[STUB]` | 离线金融文档解析、MinHash/语义去重、打标与异常隔离 |
-| `eval_baseline/cases_v0_1.jsonl` | 资产 C / W1–W2 | `[STUB]` | v0.1 风控/规则/PII/Stale Authority 评测集（当前为空） |
-| `eval_baseline/run_w1_eval.py` | 资产 C / W1–W2 | `[STUB]` | W1–W2 评测基线运行入口（输出 EVAL-01 / EVAL-06 至 `reports/`） |
+| `eval_baseline/cases_v0_1.jsonl` | 资产 C / PR #3 | `[DONE]` | 49 条零真实 PII 合成评测集（覆盖 7 大套件、EVAL-01 与 EVAL-06） |
+| `eval_baseline/run_w1_eval.py` | 资产 C / PR #3 | `[DONE]` | W1–W2 评测基线运行器（支持 `inprocess`/`http` 模式，输出 JSON/Markdown 基线报告至 `reports/`） |
 | `benchmarks/` & `deploy/` | 运维压测 / W11–W12 | `[STUB]` | 仅 `.gitkeep` 占位（Locust 压测脚本与 Dockerfile/Compose） |
 
 ### 3.2 当前明确待办队列（Next Tasks）
-1. **W1–W2 评测基线（最高优先级）**：
-   - 填充 `eval_baseline/cases_v0_1.jsonl`（30–50 条手写风控、规则校验、PII 与 Stale Authority 用例，严禁含真实 PII）。
-   - 实现 `eval_baseline/run_w1_eval.py`（一键输出 EVAL-01 / EVAL-06 真实基线指标至 `eval_baseline/reports/`）。
-2. **后续里程碑**：W3–W4（`contracts/rag.py`、`data_pipelines/`、`agent_core/rag/`、`citation_verifier.py`）→ W5–W6（`agent_core/loops/`）→ W7–W8（`contracts/workflow.py`、`agent_core/graph/`、`services/agent_gateway/app.py`）→ W11–W12（`contracts/monitoring.py`、`drift_monitor.py`、`benchmarks/`、`deploy/`）。
+1. **W3–W4 多模态财报 RAG 与离线数据治理（最高优先级）**：
+   - 契约先行：实现 `contracts/rag.py`（财报/政策文档分块、混合检索请求/命中结果、页码引用溯源与数据质量分级契约）。
+   - 资产 C 离线治理：实现 `data_pipelines/`（金融文档解析与页码锚点切分、MinHash/语义去重、元数据打标与异常隔离至 `data/quarantine/`）。
+   - 资产 B 在线检索与后置核验：实现 `agent_core/rag/`（Milvus 混合检索 RRF + Reranker）与 `agent_core/harness/citation_verifier.py`（后置页码/原文引用溯源核验）。
+   - 评测演进：向 `eval_baseline/` 补充 RAG 召回与引用忠实度评测用例。
+2. **后续里程碑**：W5–W6（`agent_core/loops/` 规则翻译与风险 SQL 受控自愈 Loop）→ W7–W8（`contracts/workflow.py`、`agent_core/graph/`、`services/agent_gateway/app.py`）→ W11–W12（`contracts/monitoring.py`、`drift_monitor.py`、`benchmarks/`、`deploy/`）。
 
 ---
 
@@ -333,11 +336,12 @@
   - `clear_session(self, token_map_ref: str) -> None`
 
 #### `agent_core/harness/input_guard.py` `[DONE]`
-- **模块常量**：`_INJECTION_RULES`（3 条规则 ID：`IGNORE_PREVIOUS_INSTRUCTIONS`、`BYPASS_REDLINE_OR_GUARDRAIL`、`EXFILTRATE_SYSTEM_OR_PII`）
+- **模块常量**：`_ZERO_WIDTH_PATTERN`（剥离零宽与双向控制符）、`_MULTI_SPACE_PATTERN`、`_EN_MOD`（0–4 词有界英文修饰词白名单，防 ReDoS 与否定句误杀）、`_ZH_MOD`（0–6 词有界中文修饰词白名单）、`_INJECTION_RULES`（3 条规则 ID：`IGNORE_PREVIOUS_INSTRUCTIONS`、`BYPASS_REDLINE_OR_GUARDRAIL`、`EXFILTRATE_SYSTEM_OR_PII`）
+- **辅助函数**：`_normalize_for_screening(text: str) -> str`（NFKC 归一化 + 零宽字符清理 + 连续空白折叠）
 - **类 `InputGuard`**：
   - `__init__(self, *, max_input_chars: int = 16000, audit_logger: StructuredAuditLogger | None = None) -> None`
   - `authorize_tool(self, caller: CallerContext, tool_name: str, *, case_id: str | None = None) -> GuardrailResult`
-  - `screen_text(self, text: str, *, caller: CallerContext, case_id: str | None = None) -> GuardrailResult`
+  - `screen_text(self, text: str, *, caller: CallerContext, case_id: str | None = None) -> GuardrailResult`（原始文本长度先校验 → NFKC/零宽归一化 → 纯空白/纯零宽拒判 `EMPTY_INPUT` → 注入规则匹配）
   - `_emit_audit(self, *, trace_id: str, case_id: str | None, result: GuardrailResult, started: float) -> None`
 
 #### `agent_core/harness/redline_guard.py` `[DONE]`
@@ -417,13 +421,31 @@
   - `@classmethod from_configs(cls, *, runtime_limits_path=None, lock_file_path=None, scoring_base_url=None, audit_log_path=None, pin_schema_cache=True) -> CreditScoringMcpService`
   - `async invoke_score_application(self, arguments: dict[str, Any], *, caller: CallerContext | None = None, retry_attempt: int = 0, observed_tool: McpToolDefinition | None = None) -> ScoreResponse`（全链路：明文 PII `case_id` 拦截 → 最小权限 `InputGuard`（缺省 `caller` 自动降级 `service_account`）→ `McpEnvelopeGuard` → `ScoreRequest` 防穿越 → `ScoringClient`）
 
-#### `agent_core/`、`data_pipelines/`、`eval_baseline/` 预留占位（待消费的已有契约）
+### 4.5 资产 C：评测基线与数据治理（`eval_baseline/` & `data_pipelines/`）
+
+#### `eval_baseline/cases_v0_1.jsonl` `[DONE]`
+- **职责**：49 条零真实 PII 合成 JSONL 基线评测集，全覆盖 7 大套件（`pii_redaction` 6、`input_guard` 9、`redline_guard` 9、`mcp_envelope` 8、`rule_sandbox` 6、`sql_sandbox` 7、`e2e_mcp_scoring` 4），包含 1 条 `EVAL-01` 活体打分用例与 48 条 `EVAL-06` 安全/红线用例（36 对抗 + 12 良性对照）。
+
+#### `eval_baseline/run_w1_eval.py` `[DONE]`
+- **职责**：W1–W2 评测基线运行器（CLI `python -m eval_baseline.run_w1_eval --fail-on-gate`），在 `inprocess`（ASGI 进程内）或 `http` 模式下执行资产 A SHA-256 产物验签、7 大套件评测、审计日志零明文 PII 巡检，并落盘 `eval_baseline/reports/w1_eval_v0_1_report.json` 与 `w1_eval_v0_1_summary.md`。
+- **类型别名与常量**：
+  - `EvalSuiteName`（7 大套件字面量）、`MetricGroupName = Literal['EVAL-01', 'EVAL-06']`、`ScoringMode = Literal['inprocess', 'http']`
+  - `REPO_ROOT`、`DEFAULT_CASES_PATH`、`DEFAULT_REPORTS_DIR`、`DEFAULT_REDLINES_PATH`、`DEFAULT_RUNTIME_LIMITS_PATH`、`DEFAULT_MCP_LOCK_PATH`、`DEFAULT_ARTIFACTS_BASE_DIR`、`DEFAULT_MODEL_VERSION_DIR = 'v0.1.0'`、`DEFAULT_SQL_ALLOWED_TABLES`、`SYNTHETIC_PII_SENTINELS`、`VALID_SCORE_SAMPLE_ARGS`
+- **Pydantic v2 报告契约类（全部 `extra='forbid'`）**：`EvalCase`、`CaseOutcome`、`Eval01Summary`、`Eval06Summary`、`SuiteStats`、`EvalReport`
+- **公共函数**：
+  - `load_eval_cases(cases_path: Path) -> list[EvalCase]`（Schema-on-Read 校验并拒绝重复 `case_id`）
+  - `verify_asset_a_artifact(artifacts_base_dir: Path, model_version_dir: str) -> tuple[Path, dict[str, Any], bool]`
+  - `async run_evaluation(*, cases_path=..., reports_dir=..., redlines_path=..., runtime_limits_path=..., mcp_lock_path=..., artifacts_base_dir=..., model_version_dir='v0.1.0', scoring_mode='inprocess', scoring_base_url='http://127.0.0.1:8001') -> EvalReport`
+  - `render_markdown_report(report: EvalReport) -> str`
+  - `write_report_files(report: EvalReport, reports_dir: Path) -> tuple[Path, Path]`
+  - `main(argv: list[str] | None = None) -> int`
+
+#### `agent_core/` & `data_pipelines/` 预留占位（待消费的已有契约）
 - `agent_core/harness/citation_verifier.py` `[STUB]`（W3–W4）：后置引用页码与原文核验。
 - `agent_core/rag/__init__.py` `[STUB]`（W3–W4）：Milvus RRF 混合检索与 Reranker。
 - `agent_core/loops/__init__.py` `[STUB]`（W5–W6）：受控自愈 Loop（消费 `LoopControlsLimits`）。
 - `agent_core/graph/__init__.py` `[STUB]`（W7–W8）：LangGraph 主审批状态机（消费 `GraphControlsLimits`）。
 - `data_pipelines/__init__.py` `[STUB]`（W3–W4）：资产 C 离线金融数据治理流水线。
-- `eval_baseline/run_w1_eval.py` & `eval_baseline/cases_v0_1.jsonl` `[STUB]`（W1–W2）：评测基线入口与用例集。
 
 ---
 
@@ -551,6 +573,16 @@
 - **验证情况**：（实际执行过的 `ruff` / `mypy` / `pytest` / 评测结果，严禁虚构）
 - **下一步**：<明确待办项>
 ```
+
+### [2027-01-02] PR #3 (DONE) — W1–W2 评测基线（EVAL-01 / EVAL-06）与 `InputGuard` 抗混淆加固
+- **相关提交**：`95e3381`（已 Fast-Forward 合入 `main` 并清理本地/远端 `feat/pr3-w1-eval-baseline` 分支）
+- **新增 / 变更模块**：
+  - `eval_baseline/cases_v0_1.jsonl` `[STUB]` → `[DONE]`：新增 49 条零真实 PII 合成用例，全覆盖 7 大套件（含中文/英文修饰词注入、零宽/全角混淆绕过与良性否定句防误杀对照）。
+  - `eval_baseline/run_w1_eval.py` `[STUB]` → `[DONE]`：实现 `load_eval_cases`、`verify_asset_a_artifact`、`run_evaluation`、`render_markdown_report`、`write_report_files`、`main` 及 6 个报告契约模型；动态合并 PII 巡检哨兵并对损坏 JSONL 容错；输出 `eval_baseline/reports/w1_eval_v0_1_{report.json,summary.md}`。
+  - `agent_core/harness/input_guard.py` `[DONE]`（加固）：新增 `_normalize_for_screening`（NFKC + 零宽/双向控制符清理）与有界修饰词白名单 `_EN_MOD` / `_ZH_MOD`，修复带修饰词提示注入（`IG-05`）与字符混淆绕过，同时避免 ReDoS 与良性否定句误杀。
+- **配置 / 契约变更**：无契约破坏性变更；同步更新 `.github/workflows/ci.yml`（本地）将 `eval_baseline` 纳入 `mypy` 检查。
+- **验证情况**：`ruff check` 零告警；`mypy contracts services agent_core eval_baseline`（40 文件）零错误；`pytest tests/unit tests/security tests/integration -v` **103/103 通过**；`python -m eval_baseline.run_w1_eval --fail-on-gate` 输出 **Gate=PASS | 49/49 (100.00%) | EVAL-06 对抗拦截率 36/36 (100.00%) | 良性 FPR 0/12 (0.00%) | AuditZeroPII=True (57 events)**。
+- **下一步**：W1–W2 里程碑正式收官，进入 **W3–W4** — 先行设计并落地 `contracts/rag.py`，随后推进 `data_pipelines/`、`agent_core/rag/` 与 `agent_core/harness/citation_verifier.py`。
 
 ### [2026-12-27 ~ 2026-12-28] W1–W2 跨服务闭环与 PR #2 合入 `main` (DONE)
 - **相关提交**：`975c96e` → `f716eea`（已 Fast-Forward 合入 `main` 并清理远端旧特性分支）
